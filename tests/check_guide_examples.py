@@ -757,14 +757,14 @@ class DependencyTests(unittest.TestCase):
 
     def test_equivalent_forms_features_and_known_local_paths(self):
         guides = {lang: guide('''qubit-http = "0.16.0"
-qubit-config = { version = "0.15", default-features = false }
+qubit-config = { version = "0.16", default-features = false }
 qubit-redact = "0.10"
 tokio = { version = "1", features = ["sync", "macros", "sync"] }
 bytes = { version = "1.11", default-features = true, features = [] }''')
                   for lang in ("en", "zh_CN")}
         fixture = f'''[dependencies]
 qubit-http = {{ path = "../../../", version = "0.16.0" }}
-qubit-config = {{ path = "../../../../rs-config", version = "0.15", default-features = false }}
+qubit-config = {{ path = "../../../../rs-config", version = "0.16", default-features = false }}
 qubit-redact = {{ path = "../../../../rs-redact", version = "0.10" }}
 tokio = {{ version = "1", features = ["macros", "sync"] }}
 bytes = "1.11"

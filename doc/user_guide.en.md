@@ -35,7 +35,7 @@ An `HttpClient` owns shared execution policy. An `HttpRequest` combines a method
 qubit-http = "^0.17"
 qubit-redact = "^0.10"
 http = "1.4"
-qubit-config = { version = "^0.15", default-features = false }
+qubit-config = { version = "^0.16", default-features = false }
 qubit-retry = "^0.26"
 qubit-budget = { version = "^0.10", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
@@ -45,6 +45,9 @@ futures-util = "0.3"
 bytes = "1.11"
 ```
 <!-- guide-dependencies:end -->
+
+The configuration examples in this guide target `qubit-config` 0.16, so use
+the 0.16 minor line when adding the optional dependency.
 
 ```rust
 use http::Method;

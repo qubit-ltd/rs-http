@@ -873,11 +873,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7bc78e20cccdb1093f83aa3a29a0f93689f3574c196f5549d724734a5a825642"
 dependencies = [
  "qubit-budget",
- "qubit-datatype",
+ "qubit-datatype 0.15.5",
  "qubit-json",
  "qubit-redact",
  "qubit-utils",
- "qubit-value",
+ "qubit-value 0.13.4",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "thiserror",
+]
+
+[[package]]
+name = "qubit-config"
+version = "0.16.0"
+dependencies = [
+ "qubit-budget",
+ "qubit-datatype 0.16.0",
+ "qubit-json",
+ "qubit-redact",
+ "qubit-utils",
+ "qubit-value 0.14.0",
  "serde",
  "serde_json",
  "serde_path_to_error",
@@ -889,6 +905,17 @@ name = "qubit-datatype"
 version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2d3c1f1ccc5796b858c08ca9097d5c881ca3a31653cec79f57cbbe60aa38f2c4"
+dependencies = [
+ "qubit-budget",
+ "qubit-json",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "qubit-datatype"
+version = "0.16.0"
 dependencies = [
  "qubit-budget",
  "qubit-json",
@@ -924,7 +951,7 @@ dependencies = [
  "qubit-argument",
  "qubit-budget",
  "qubit-clock",
- "qubit-config",
+ "qubit-config 0.15.4",
  "qubit-error",
  "qubit-function",
  "qubit-json",
@@ -946,7 +973,7 @@ dependencies = [
  "futures-util",
  "http",
  "qubit-budget",
- "qubit-config",
+ "qubit-config 0.16.0",
  "qubit-http",
  "qubit-redact",
  "qubit-retry",
@@ -1019,7 +1046,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b082d58afb49bab13a502c83d71ca396b1f0266fde1580d87eda7cfd05ce3ca"
 dependencies = [
  "qubit-budget",
- "qubit-datatype",
+ "qubit-datatype 0.15.5",
+ "qubit-json",
+ "qubit-redact",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "qubit-value"
+version = "0.14.0"
+dependencies = [
+ "qubit-budget",
+ "qubit-datatype 0.16.0",
  "qubit-json",
  "qubit-redact",
  "serde",

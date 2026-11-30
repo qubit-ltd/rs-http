@@ -34,7 +34,7 @@
 qubit-http = "^0.17"
 qubit-redact = "^0.10"
 http = "1.4"
-qubit-config = { version = "^0.15", default-features = false }
+qubit-config = { version = "^0.16", default-features = false }
 qubit-retry = "^0.26"
 qubit-budget = { version = "^0.10", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
@@ -44,6 +44,8 @@ futures-util = "0.3"
 bytes = "1.11"
 ```
 <!-- guide-dependencies:end -->
+
+本指南的配置示例基于 `qubit-config` 0.16；添加这个可选依赖时，请使用 0.16 次版本系列。
 
 ```rust
 use http::Method;

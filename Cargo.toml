@@ -45,7 +45,7 @@ tokio = { version = "^1.54", features = ["time", "net", "macros", "rt-multi-thre
 async-stream = "^0.3"
 futures-util = "^0.3"
 
-qubit-config = { version = "^0.15", default-features = false }
+qubit-config = { version = "^0.16", path = "../rs-config", default-features = false }
 qubit-budget = { version = "^0.10", features = ["json"] }
 qubit-clock = "^0.13"
 qubit-argument = "^0.4"
@@ -58,7 +58,7 @@ qubit-redact = { version = "^0.10", default-features = false, features = ["http"
 proptest = "^1.11"
 tokio = { version = "^1.54", features = ["io-util", "process", "sync", "rt", "test-util"] }
 tracing-subscriber = { version = "^0.3", features = ["fmt"] }
-qubit-datatype = { version = "^0.15", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "^0.16", path = "../rs-datatype", default-features = false, features = ["converter"] }
 h2 = "^0.4"
 serde_json = "^1.0"
 tokio-rustls = { version = "^0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
