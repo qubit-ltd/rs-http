@@ -868,48 +868,17 @@ dependencies = [
 
 [[package]]
 name = "qubit-config"
-version = "0.15.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7bc78e20cccdb1093f83aa3a29a0f93689f3574c196f5549d724734a5a825642"
-dependencies = [
- "qubit-budget",
- "qubit-datatype 0.15.5",
- "qubit-json",
- "qubit-redact",
- "qubit-utils",
- "qubit-value 0.13.4",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "thiserror",
-]
-
-[[package]]
-name = "qubit-config"
 version = "0.16.0"
 dependencies = [
  "qubit-budget",
- "qubit-datatype 0.16.0",
+ "qubit-datatype",
  "qubit-json",
  "qubit-redact",
  "qubit-utils",
- "qubit-value 0.14.0",
+ "qubit-value",
  "serde",
  "serde_json",
  "serde_path_to_error",
- "thiserror",
-]
-
-[[package]]
-name = "qubit-datatype"
-version = "0.15.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d3c1f1ccc5796b858c08ca9097d5c881ca3a31653cec79f57cbbe60aa38f2c4"
-dependencies = [
- "qubit-budget",
- "qubit-json",
- "serde",
- "serde_json",
  "thiserror",
 ]
 
@@ -939,8 +908,6 @@ checksum = "7227ce653698731c28e1f13cb783286ef0320e3ae9ecf157061d7e007bea0be2"
 [[package]]
 name = "qubit-http"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5efd0848c222396881816c9d897ee6ba55f4f0cd8a7fce11a1ed3b6bedaf9cd6"
 dependencies = [
  "async-stream",
  "bytes",
@@ -951,7 +918,7 @@ dependencies = [
  "qubit-argument",
  "qubit-budget",
  "qubit-clock",
- "qubit-config 0.15.4",
+ "qubit-config",
  "qubit-error",
  "qubit-function",
  "qubit-json",
@@ -973,7 +940,7 @@ dependencies = [
  "futures-util",
  "http",
  "qubit-budget",
- "qubit-config 0.16.0",
+ "qubit-config",
  "qubit-http",
  "qubit-redact",
  "qubit-retry",
@@ -1041,25 +1008,10 @@ checksum = "51269ed5cb6c0a936c79de455c299479653cbb28d772cfad8231710d2623a8b6"
 
 [[package]]
 name = "qubit-value"
-version = "0.13.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b082d58afb49bab13a502c83d71ca396b1f0266fde1580d87eda7cfd05ce3ca"
-dependencies = [
- "qubit-budget",
- "qubit-datatype 0.15.5",
- "qubit-json",
- "qubit-redact",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
-name = "qubit-value"
 version = "0.14.0"
 dependencies = [
  "qubit-budget",
- "qubit-datatype 0.16.0",
+ "qubit-datatype",
  "qubit-json",
  "qubit-redact",
  "serde",
