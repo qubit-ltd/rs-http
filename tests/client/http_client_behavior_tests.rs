@@ -640,11 +640,20 @@ async fn test_default_redirect_limit_is_ten() {
         .execute(client.request(Method::GET, "/start").build())
         .await
         .expect_err("the default limit should reject redirect eleven");
+    let mut source_chain = Vec::new();
+    let mut source = error
+        .source
+        .as_deref()
+        .map(|cause| cause as &(dyn std::error::Error + 'static));
+    while let Some(cause) = source {
+        source_chain.push(cause.to_string());
+        source = std::error::Error::source(cause);
+    }
 
     assert_eq!(
         error.kind,
         HttpErrorKind::RedirectLimitExceeded,
-        "unexpected redirect-limit failure: {error:?}"
+        "unexpected redirect-limit failure: {error:?}; source chain: {source_chain:?}"
     );
     let captured = server.finish().await;
     assert_eq!(captured.len(), 11, "ten redirects allow eleven requests");
