@@ -12,9 +12,9 @@ use qubit_argument::NumericArgument;
 use qubit_argument::OptionArgument;
 use qubit_config::Config;
 use qubit_config::ConfigError;
-use qubit_datatype::DataConversionError;
-use qubit_datatype::DataType;
-use qubit_datatype::InvalidValueReason;
+use qubit_datatype_registry::DataConversionError;
+use qubit_datatype_registry::DataType;
+use qubit_datatype_registry::InvalidValueReason;
 use qubit_http::HttpConfigError;
 use qubit_http::HttpConfigErrorKind;
 

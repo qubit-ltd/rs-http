@@ -989,8 +989,8 @@ name = "qubit-config"
 version = "0.16.0"
 dependencies = [
  "qubit-budget",
- "qubit-datatype",
- "qubit-json",
+ "qubit-datatype 0.16.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "qubit-json 0.13.1",
  "qubit-redact",
  "qubit-utils",
  "qubit-value",
@@ -1002,10 +1002,21 @@ dependencies = [
 
 [[package]]
 name = "qubit-datatype"
-version = "0.16.0"
+version = "0.16.2"
 dependencies = [
  "qubit-budget",
- "qubit-json",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
+name = "qubit-datatype"
+version = "0.16.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5660ee0c71b842bb53de1d32ab640051b4c53451e58e5b9b1d8d11c75887dcfd"
+dependencies = [
+ "qubit-budget",
+ "qubit-json 0.13.1",
  "serde",
  "serde_json",
  "thiserror",
@@ -1039,10 +1050,11 @@ dependencies = [
  "qubit-budget",
  "qubit-clock",
  "qubit-config",
- "qubit-datatype",
+ "qubit-datatype 0.16.2",
+ "qubit-datatype 0.16.2 (registry+https://github.com/rust-lang/crates.io-index)",
  "qubit-error",
  "qubit-function",
- "qubit-json",
+ "qubit-json 0.12.5",
  "qubit-redact",
  "qubit-retry",
  "reqwest",
@@ -1080,15 +1092,29 @@ dependencies = [
 ]
 
 [[package]]
-name = "qubit-redact"
-version = "0.10.5"
+name = "qubit-json"
+version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29b91e8345b45d01c2a1e18b8a86c40030d8229bd538a8ec58cf9e2383f1dc35"
+checksum = "bb6226d43f2f3630760a19e9da8abf3db6f593a798af5f19ef907ebc4b150a4d"
+dependencies = [
+ "qubit-budget",
+ "qubit-io",
+ "serde",
+ "serde_json",
+ "stacker",
+ "thiserror",
+]
+
+[[package]]
+name = "qubit-redact"
+version = "0.11.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee3f546a5a6957a1b729c89148eb1927550691b8843685db6e906f97012fca53"
 dependencies = [
  "form_urlencoded",
  "http",
  "qubit-budget",
- "qubit-json",
+ "qubit-json 0.13.1",
  "serde",
  "serde_json",
  "url",
@@ -1116,13 +1142,16 @@ checksum = "51269ed5cb6c0a936c79de455c299479653cbb28d772cfad8231710d2623a8b6"
 [[package]]
 name = "qubit-value"
 version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05cfeb9bb3aa9f6ab0491df39d275421949b1fdcdb46a9ab0f46afc51853fb4f"
 dependencies = [
  "qubit-budget",
- "qubit-datatype",
- "qubit-json",
+ "qubit-datatype 0.16.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "qubit-json 0.13.1",
  "qubit-redact",
  "serde",
  "serde_json",
+ "stacker",
  "thiserror",
 ]
 

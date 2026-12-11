@@ -23,6 +23,7 @@ static BLOCK: AtomicBool = AtomicBool::new(false);
 static FAIL_NEXT: AtomicBool = AtomicBool::new(false);
 static STARTED: Semaphore = Semaphore::const_new(0);
 static RELEASE: Semaphore = Semaphore::const_new(0);
+static TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 async fn refresh_access_token() -> HttpResult<String> {
     CALLS.fetch_add(1, Ordering::SeqCst);
@@ -52,6 +53,7 @@ fn reset() {
 
 #[tokio::test]
 async fn test_concurrent_cold_cache_requests_share_one_refresh() {
+    let _test_guard = TEST_LOCK.lock().await;
     reset();
     BLOCK.store(true, Ordering::SeqCst);
     let provider = std::sync::Arc::new(TokenProvider::new());
@@ -75,6 +77,7 @@ async fn test_concurrent_cold_cache_requests_share_one_refresh() {
 
 #[tokio::test]
 async fn test_fresh_cache_does_not_refresh() {
+    let _test_guard = TEST_LOCK.lock().await;
     reset();
     let provider = TokenProvider::new();
     *provider.cached.write().await = Some(CachedToken {
@@ -87,6 +90,7 @@ async fn test_fresh_cache_does_not_refresh() {
 
 #[tokio::test]
 async fn test_expired_cache_refreshes_once() {
+    let _test_guard = TEST_LOCK.lock().await;
     reset();
     let provider = TokenProvider::new();
     *provider.cached.write().await = Some(CachedToken {
@@ -99,6 +103,7 @@ async fn test_expired_cache_refreshes_once() {
 
 #[tokio::test]
 async fn test_failed_refresh_is_not_cached_and_a_later_call_recovers() {
+    let _test_guard = TEST_LOCK.lock().await;
     reset();
     FAIL_NEXT.store(true, Ordering::SeqCst);
     let provider = TokenProvider::new();
@@ -110,6 +115,7 @@ async fn test_failed_refresh_is_not_cached_and_a_later_call_recovers() {
 
 #[tokio::test]
 async fn test_cancelled_refresh_releases_refresh_lock() {
+    let _test_guard = TEST_LOCK.lock().await;
     reset();
     BLOCK.store(true, Ordering::SeqCst);
     let provider = std::sync::Arc::new(TokenProvider::new());

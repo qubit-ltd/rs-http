@@ -36,7 +36,7 @@ To configure additional TLS trust roots programmatically, see [Additional TLS Tr
 ```toml
 [dependencies]
 qubit-http = "0.17"
-qubit-redact = "0.10"
+qubit-redact = "^0.11"
 http = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```

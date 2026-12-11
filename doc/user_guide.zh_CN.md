@@ -32,7 +32,7 @@
 ```toml
 [dependencies]
 qubit-http = "^0.17"
-qubit-redact = "^0.10"
+qubit-redact = "^0.11"
 http = "1.4"
 qubit-config = { version = "^0.16", default-features = false }
 qubit-retry = "^0.26"

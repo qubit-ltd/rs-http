@@ -8,66 +8,66 @@ publish = false
 
 [[bin]]
 name = "quick-start-en"
-path = "../../../target/guide_examples/src/bin/quick-start-en.rs"
+path = "src/bin/quick-start-en.rs"
 [[bin]]
 name = "quick-start-zh_CN"
-path = "../../../target/guide_examples/src/bin/quick-start-zh_CN.rs"
+path = "src/bin/quick-start-zh_CN.rs"
 
 [[bin]]
 name = "configuration-en"
-path = "../../../target/guide_examples/src/bin/configuration-en.rs"
+path = "src/bin/configuration-en.rs"
 [[bin]]
 name = "configuration-zh_CN"
-path = "../../../target/guide_examples/src/bin/configuration-zh_CN.rs"
+path = "src/bin/configuration-zh_CN.rs"
 [[bin]]
 name = "tls-roots-en"
-path = "../../../target/guide_examples/src/bin/tls-roots-en.rs"
+path = "src/bin/tls-roots-en.rs"
 [[bin]]
 name = "tls-roots-zh_CN"
-path = "../../../target/guide_examples/src/bin/tls-roots-zh_CN.rs"
+path = "src/bin/tls-roots-zh_CN.rs"
 [[bin]]
 name = "async-upload-en"
-path = "../../../target/guide_examples/src/bin/async-upload-en.rs"
+path = "src/bin/async-upload-en.rs"
 [[bin]]
 name = "async-upload-zh_CN"
-path = "../../../target/guide_examples/src/bin/async-upload-zh_CN.rs"
+path = "src/bin/async-upload-zh_CN.rs"
 [[bin]]
 name = "redaction-en"
-path = "../../../target/guide_examples/src/bin/redaction-en.rs"
+path = "src/bin/redaction-en.rs"
 [[bin]]
 name = "redaction-zh_CN"
-path = "../../../target/guide_examples/src/bin/redaction-zh_CN.rs"
+path = "src/bin/redaction-zh_CN.rs"
 [[bin]]
 name = "sse-reconnect-en"
-path = "../../../target/guide_examples/src/bin/sse-reconnect-en.rs"
+path = "src/bin/sse-reconnect-en.rs"
 [[bin]]
 name = "sse-reconnect-zh_CN"
-path = "../../../target/guide_examples/src/bin/sse-reconnect-zh_CN.rs"
+path = "src/bin/sse-reconnect-zh_CN.rs"
 [[bin]]
 name = "token-refresh-en"
-path = "../../../target/guide_examples/src/bin/token-refresh-en.rs"
+path = "src/bin/token-refresh-en.rs"
 [[bin]]
 name = "token-refresh-zh_CN"
-path = "../../../target/guide_examples/src/bin/token-refresh-zh_CN.rs"
+path = "src/bin/token-refresh-zh_CN.rs"
 [[bin]]
 name = "url-join-en"
-path = "../../../target/guide_examples/src/bin/url-join-en.rs"
+path = "src/bin/url-join-en.rs"
 [[bin]]
 name = "url-join-zh_CN"
-path = "../../../target/guide_examples/src/bin/url-join-zh_CN.rs"
+path = "src/bin/url-join-zh_CN.rs"
 [[bin]]
 name = "token-refresh-regression-en"
-path = "../../../target/guide_examples/src/bin/token-refresh-regression-en.rs"
+path = "src/bin/token-refresh-regression-en.rs"
 test = true
 [[bin]]
 name = "token-refresh-regression-zh_CN"
-path = "../../../target/guide_examples/src/bin/token-refresh-regression-zh_CN.rs"
+path = "src/bin/token-refresh-regression-zh_CN.rs"
 test = true
 
 [dependencies]
 qubit-http = { version = "^0.17", path = "../../../" }
 qubit-config = { version = "^0.16", path = "../../../../rs-config", default-features = false }
-qubit-redact = { version = "^0.10" }
+qubit-redact = { version = "^0.11", default-features = false, features = ["http"] }
 qubit-retry = "^0.26"
 http = "1.4"
 qubit-budget = { version = "^0.10", features = ["json"] }

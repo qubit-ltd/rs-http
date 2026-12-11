@@ -12,6 +12,33 @@
       "commands": ["check", "test", "doc"],
       "defaultFeatures": false,
       "features": []
+    },
+    {
+      "name": "guide-examples",
+      "commands": ["test"],
+      "manifestPath": "tests/fixtures/guide_examples/Cargo.toml",
+      "binTargets": [
+        "quick-start-en",
+        "quick-start-zh_CN",
+        "configuration-en",
+        "configuration-zh_CN",
+        "tls-roots-en",
+        "tls-roots-zh_CN",
+        "async-upload-en",
+        "async-upload-zh_CN",
+        "redaction-en",
+        "redaction-zh_CN",
+        "sse-reconnect-en",
+        "sse-reconnect-zh_CN",
+        "token-refresh-en",
+        "token-refresh-zh_CN",
+        "url-join-en",
+        "url-join-zh_CN",
+        "token-refresh-regression-en",
+        "token-refresh-regression-zh_CN"
+      ],
+      "defaultFeatures": true,
+      "features": []
     }
   ]
 }

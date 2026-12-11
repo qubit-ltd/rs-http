@@ -52,13 +52,14 @@ qubit-argument = "^0.4"
 qubit-error = "^0.2"
 qubit-function = "^0.18"
 qubit-retry = { version = "^0.26", features = ["tokio"] }
-qubit-redact = { version = "^0.10", default-features = false, features = ["http"] }
+qubit-redact = { version = "^0.11", default-features = false, features = ["http"] }
 
 [dev-dependencies]
 proptest = "^1.11"
 tokio = { version = "^1.54", features = ["io-util", "process", "sync", "rt", "test-util"] }
 tracing-subscriber = { version = "^0.3", features = ["fmt"] }
 qubit-datatype = { version = "^0.16", path = "../rs-datatype", default-features = false, features = ["converter"] }
+qubit-datatype-registry = { package = "qubit-datatype", version = "^0.16", default-features = false, features = ["converter"] }
 h2 = "^0.4"
 serde_json = "^1.0"
 tokio-rustls = { version = "^0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }

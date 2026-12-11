@@ -17,7 +17,7 @@ use qubit_config::Config;
 use qubit_config::ConfigError;
 use qubit_config::options::InterpolationSources;
 use qubit_config::options::ReadPolicy;
-use qubit_datatype::DataType;
+use qubit_datatype_registry::DataType;
 use qubit_http::HttpClientOptions;
 use qubit_http::HttpConfigErrorKind;
 use qubit_http::HttpErrorKind;

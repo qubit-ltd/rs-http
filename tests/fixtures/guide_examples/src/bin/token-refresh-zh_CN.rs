@@ -1,0 +1,75 @@
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use http::header::{AUTHORIZATION, HeaderValue};
+use qubit_http::{AsyncHttpHeaderInjector, HttpClient, HttpError, HttpResult};
+use tokio::sync::{Mutex, RwLock};
+
+struct CachedToken {
+    value: String,
+    expires_at: Instant,
+}
+
+struct TokenProvider {
+    cached: RwLock<Option<CachedToken>>,
+    refresh_lock: Mutex<()>,
+}
+
+impl TokenProvider {
+    fn new() -> Self {
+        Self {
+            cached: RwLock::new(None),
+            refresh_lock: Mutex::new(()),
+        }
+    }
+
+    async fn bearer_token(&self) -> HttpResult<String> {
+        {
+            let cached = self.cached.read().await;
+            if let Some(token) = cached.as_ref() {
+                if token.expires_at > Instant::now() + Duration::from_secs(30) {
+                    return Ok(token.value.clone());
+                }
+            }
+        }
+        let _refresh_guard = self.refresh_lock.lock().await;
+        {
+            let cached = self.cached.read().await;
+            if let Some(token) = cached.as_ref() {
+                if token.expires_at > Instant::now() + Duration::from_secs(30) {
+                    return Ok(token.value.clone());
+                }
+            }
+        }
+        let value = refresh_access_token().await?;
+        let expires_at = Instant::now() + Duration::from_secs(3600);
+        *self.cached.write().await = Some(CachedToken {
+            value: value.clone(),
+            expires_at,
+        });
+        Ok(value)
+    }
+}
+
+async fn refresh_access_token() -> HttpResult<String> {
+    // 调用认证服务、读取安全存储或执行其它异步刷新逻辑。
+    Ok("fresh-token".to_string())
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut client = HttpClient::builder().build()?;
+    let provider = Arc::new(TokenProvider::new());
+    client.add_async_header_injector(AsyncHttpHeaderInjector::new(move |headers| {
+        let provider = Arc::clone(&provider);
+        Box::pin(async move {
+            let token = provider.bearer_token().await?;
+            let value = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|error| {
+                HttpError::other(format!("invalid authorization header: {error}"))
+            })?;
+            headers.insert(AUTHORIZATION, value);
+            Ok(())
+        })
+    }));
+    Ok(())
+}
