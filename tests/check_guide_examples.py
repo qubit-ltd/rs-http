@@ -26,6 +26,15 @@ SCENARIOS = (
 )
 FENCE = re.compile(r"```rust\s*\n(.*?)\n```", re.DOTALL)
 TOKEN_REFRESH_DECLARATION = "async fn refresh_access_token() -> HttpResult<String> {"
+RUST_HEADER = """// =============================================================================
+//    Copyright (c) 2025 - 2026 Haixing Hu.
+//
+//    SPDX-License-Identifier: Apache-2.0
+//
+//    Licensed under the Apache License, Version 2.0.
+// =============================================================================
+
+"""
 
 
 def extract(markdown: str, scenario: str) -> str:
@@ -56,7 +65,8 @@ def generate_quick_starts(destination: pathlib.Path) -> list[pathlib.Path]:
     generated = []
     for name, path in QUICK_STARTS.items():
         source = destination / f"{name}.rs"
-        source.write_text(extract(path.read_text(encoding="utf-8"), "quick-start") + "\n", encoding="utf-8")
+        code = extract(path.read_text(encoding="utf-8"), "quick-start")
+        source.write_text(RUST_HEADER + code + "\n", encoding="utf-8")
         generated.append(source)
     return generated
 
@@ -84,18 +94,21 @@ def generate() -> list[pathlib.Path]:
                     "    check_url_join_paths().expect(\"URL join scenarios should resolve\");\n"
                     "}\n"
                 )
-                source.write_text(helper, encoding="utf-8")
+                source.write_text(RUST_HEADER + helper, encoding="utf-8")
                 generated.append(source)
                 continue
             if scenario == "token-refresh":
-                source.write_text(code + "\n", encoding="utf-8")
+                source.write_text(RUST_HEADER + code + "\n", encoding="utf-8")
                 generated.append(source)
                 regression = destination / f"token-refresh-regression-{language}.rs"
                 renamed = replace_refresh_declaration(code)
                 harness = (
                     ROOT / "tests/fixtures/guide_examples/token_refresh_tests.rs"
                 ).read_text(encoding="utf-8")
-                regression.write_text(renamed + "\n\n" + harness, encoding="utf-8")
+                regression.write_text(
+                    RUST_HEADER + renamed + "\n\n" + harness.removeprefix(RUST_HEADER),
+                    encoding="utf-8",
+                )
                 generated.append(regression)
                 continue
 
@@ -108,7 +121,7 @@ def generate() -> list[pathlib.Path]:
             if scenario == "configuration":
                 context += "\n    let _ = client;"
             context += "\n    Ok(())\n}\n"
-            source.write_text(context, encoding="utf-8")
+            source.write_text(RUST_HEADER + context, encoding="utf-8")
             generated.append(source)
     return generated
 
