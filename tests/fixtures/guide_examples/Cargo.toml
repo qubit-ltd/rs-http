@@ -65,6 +65,7 @@ path = "src/bin/token-refresh-regression-zh_CN.rs"
 test = true
 
 [dependencies]
+qubit-atomic = { version = "^0.19", path = "../../../../rs-atomic" }
 qubit-http = { version = "^0.17", path = "../../../" }
 qubit-config = { version = "^0.16", path = "../../../../rs-config", default-features = false }
 qubit-redact = { version = "^0.11", default-features = false, features = ["http"] }
