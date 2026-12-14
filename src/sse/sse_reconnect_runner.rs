@@ -79,7 +79,7 @@ impl SseReconnectRunner {
     /// # Returns
     /// SSE message stream yielding messages from one or more reconnect
     /// sessions.
-    #[must_use]
+    #[must_use = "poll the returned stream to receive SSE messages"]
     pub(crate) fn run(self) -> SseMessageStream {
         let client = self.client;
         let request_template = self.request_template;

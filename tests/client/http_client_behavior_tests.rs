@@ -587,11 +587,7 @@ async fn test_same_origin_redirect_honors_max_redirects() {
         .expect("redirect server did not finish");
     assert_eq!(captured.len(), 2);
     assert_eq!(captured[1].target, "/again");
-    assert_eq!(
-        attempts.load_seq_cst(),
-        1,
-        "default policy must not retry this error"
-    );
+    assert_eq!(attempts.load_seq_cst(), 1, "default policy must not retry this error");
 }
 
 #[tokio_test]

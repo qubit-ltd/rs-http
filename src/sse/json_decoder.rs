@@ -46,7 +46,7 @@ use crate::json_limits::json_decode_limits;
 /// # Returns
 /// Stream of [`SseChunk::Data`] or [`SseChunk::Done`], or errors from
 /// upstream/SSE/JSON.
-#[must_use]
+#[must_use = "poll the returned stream to receive decoded SSE chunks"]
 pub(crate) fn decode_json_chunks_from_stream_with_limits<T>(
     stream: HttpByteStream,
     done_policy: DoneMarkerPolicy,
@@ -112,12 +112,12 @@ where
 #[cfg(test)]
 mod poll_audit_tests {
     use std::sync::Arc;
-    use qubit_atomic::Atomic;
     use std::task::Wake;
     use std::task::Waker;
 
     use bytes::Bytes;
     use futures_util::StreamExt;
+    use qubit_atomic::Atomic;
 
     use super::decode_json_chunks_from_stream_with_limits;
     use crate::HttpByteStream;

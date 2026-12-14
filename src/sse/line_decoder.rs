@@ -82,7 +82,7 @@ fn take_buffered_line(buffer: &mut BytesMut, first_line: &mut bool, max_line_byt
 /// errors. Input stream errors are forwarded; invalid UTF-8 and lines larger
 /// than `max_line_bytes` yield SSE protocol errors and terminate the output
 /// stream.
-#[must_use]
+#[must_use = "poll the returned stream to receive decoded lines"]
 pub fn decode_lines(mut stream: HttpByteStream, max_line_bytes: usize) -> SseLineStream {
     let output = stream! {
         let max_line_bytes = max_line_bytes.max(1);
@@ -231,7 +231,6 @@ fn is_line_terminator(byte: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use qubit_atomic::Atomic;
     use std::task::Context;
     use std::task::Poll;
     use std::task::Wake;
@@ -239,6 +238,7 @@ mod tests {
 
     use bytes::Bytes;
     use futures_util::StreamExt;
+    use qubit_atomic::Atomic;
 
     use super::decode_lines;
     use crate::HttpByteStream;

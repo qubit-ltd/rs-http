@@ -909,7 +909,7 @@ impl HttpClient {
     /// technical replayability, not business idempotency. Use
     /// [`HttpClient::execute`] and manage connections yourself
     /// when you need complete control over replay.
-    #[must_use]
+    #[must_use = "poll the returned stream to receive SSE messages"]
     pub fn execute_sse_with_reconnect(&self, request: HttpRequest, options: SseReconnectOptions) -> SseMessageStream {
         SseReconnectRunner::new(self.clone(), request, options).run()
     }
@@ -1213,7 +1213,8 @@ mod tests {
         };
         let result = result.expect("repeated HTTP/2 refusals must terminate");
         assert!(result.is_err(), "persistent REFUSED_STREAM should fail");
-        // reqwest 0.13.5 allows up to two protocol retries after the initial stream.
+        // reqwest 0.13.5 allows up to two protocol retries after the initial
+        // stream.
         assert!((1..=3).contains(&streams), "unexpected HTTP/2 stream count: {streams}");
         assert_eq!(calls.load_relaxed(), 1);
     }

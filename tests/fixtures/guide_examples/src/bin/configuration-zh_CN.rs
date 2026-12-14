@@ -9,7 +9,6 @@
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use std::time::Duration;
-
     use qubit_config::Config;
     use qubit_http::HttpClient;
 

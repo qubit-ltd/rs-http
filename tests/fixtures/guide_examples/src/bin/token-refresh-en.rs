@@ -7,17 +7,11 @@
 // =============================================================================
 
 use std::sync::Arc;
-use std::time::Duration;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use http::header::AUTHORIZATION;
-use http::header::HeaderValue;
-use qubit_http::AsyncHttpHeaderInjector;
-use qubit_http::HttpClient;
-use qubit_http::HttpError;
-use qubit_http::HttpResult;
-use tokio::sync::Mutex;
-use tokio::sync::RwLock;
+use http::header::{AUTHORIZATION, HeaderValue};
+use qubit_http::{AsyncHttpHeaderInjector, HttpClient, HttpError, HttpResult};
+use tokio::sync::{Mutex, RwLock};
 
 struct CachedToken {
     value: String,
@@ -66,8 +60,7 @@ impl TokenProvider {
 }
 
 async fn refresh_access_token() -> HttpResult<String> {
-    // Call your auth service, read secure storage, or run any other async refresh
-    // flow.
+    // Call your auth service, read secure storage, or run any other async refresh flow.
     Ok("fresh-token".to_string())
 }
 
@@ -79,8 +72,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let provider = Arc::clone(&provider);
         Box::pin(async move {
             let token = provider.bearer_token().await?;
-            let value = HeaderValue::from_str(&format!("Bearer {token}"))
-                .map_err(|error| HttpError::other(format!("invalid authorization header: {error}")))?;
+            let value = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|error| {
+                HttpError::other(format!("invalid authorization header: {error}"))
+            })?;
             headers.insert(AUTHORIZATION, value);
             Ok(())
         })

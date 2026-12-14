@@ -10,11 +10,11 @@
 use std::future::Future;
 #[cfg(test)]
 use std::pin::pin;
-use qubit_atomic::atomic::primitive::AtomicBool;
-use qubit_atomic::atomic::primitive::AtomicUsize;
 #[cfg(test)]
 use std::task::Poll;
 
+use qubit_atomic::atomic::primitive::AtomicBool;
+use qubit_atomic::atomic::primitive::AtomicUsize;
 use tokio::sync::Semaphore;
 
 static CALLS: AtomicUsize = AtomicUsize::const_new(0);

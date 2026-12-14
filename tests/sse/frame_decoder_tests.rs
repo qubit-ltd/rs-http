@@ -21,8 +21,9 @@ use url::Url;
 #[tokio_test]
 async fn test_buffered_sse_body_yields_before_emitting_final_event() {
     use std::sync::Arc;
-    use qubit_atomic::Atomic;
     use std::task::Wake;
+
+    use qubit_atomic::Atomic;
 
     struct CountWake(Atomic<usize>);
     impl Wake for CountWake {

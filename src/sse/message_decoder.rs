@@ -28,7 +28,7 @@ use crate::HttpByteStream;
 ///
 /// # Returns
 /// Stream yielding internal [`SseRecord`] values or protocol/transport errors.
-#[must_use]
+#[must_use = "poll the returned stream to receive SSE records"]
 pub(crate) fn decode_records_from_stream_with_limits(
     stream: HttpByteStream,
     max_line_bytes: usize,
@@ -48,7 +48,7 @@ pub(crate) fn decode_records_from_stream_with_limits(
 ///
 /// # Returns
 /// Stream yielding [`super::SseMessage`] values or protocol/transport errors.
-#[must_use]
+#[must_use = "poll the returned stream to receive SSE messages"]
 pub(crate) fn decode_messages_from_stream_with_limits(
     stream: HttpByteStream,
     max_line_bytes: usize,
@@ -79,12 +79,12 @@ pub(crate) fn decode_messages_from_stream_with_limits(
 #[cfg(test)]
 mod poll_audit_tests {
     use std::sync::Arc;
-    use qubit_atomic::Atomic;
     use std::task::Wake;
     use std::task::Waker;
 
     use bytes::Bytes;
     use futures_util::StreamExt;
+    use qubit_atomic::Atomic;
 
     use super::decode_messages_from_stream_with_limits;
     use crate::HttpByteStream;

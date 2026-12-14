@@ -14,7 +14,6 @@ use std::future::Future;
 use std::io::Error as IoError;
 use std::sync::Arc;
 use std::sync::Mutex;
-use qubit_atomic::Atomic;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -26,6 +25,7 @@ use futures_util::StreamExt;
 use http::HeaderName;
 use http::Method;
 use http::StatusCode;
+use qubit_atomic::Atomic;
 use qubit_http::AsyncHttpHeaderInjector;
 use qubit_http::HttpCancellationToken;
 use qubit_http::HttpClientBuilder;
@@ -1264,7 +1264,8 @@ async fn test_execute_sse_with_reconnect_respects_retry_max_elapsed() {
     let client = HttpClientBuilder::new().options(options).build().unwrap();
 
     let request = client.request(Method::GET, "/sse-max-elapsed").build();
-    // The proposed delay alone exhausts the budget, regardless of request latency.
+    // The proposed delay alone exhausts the budget, regardless of request
+    // latency.
     let mut events = client.execute_sse_with_reconnect(
         request,
         SseReconnectOptions {
@@ -1629,11 +1630,7 @@ async fn test_execute_sse_with_reconnect_sleep_can_be_cancelled() {
         Poll::Pending => panic!("ready cancellation must interrupt backoff"),
     };
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
-    assert_eq!(
-        attempts.load_seq_cst(),
-        1,
-        "A cancellation must stop the next attempt"
-    );
+    assert_eq!(attempts.load_seq_cst(), 1, "A cancellation must stop the next attempt");
 
     let captured = timeout(Duration::from_secs(3), server.finish())
         .await
@@ -2075,11 +2072,7 @@ async fn test_execute_sse_with_reconnect_does_not_retry_nonretryable_eof_errors(
                 ),
                 _ => unreachable!("test matrix only defines three source modes"),
             }
-            assert_eq!(
-                attempts.load_relaxed(),
-                1,
-                "kind={kind:?}, source_mode={source_mode}"
-            );
+            assert_eq!(attempts.load_relaxed(), 1, "kind={kind:?}, source_mode={source_mode}");
             assert!(events.next().await.is_none());
         }
     }
