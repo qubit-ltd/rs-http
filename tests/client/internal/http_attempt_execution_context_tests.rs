@@ -9,12 +9,11 @@
 
 use std::error::Error as _;
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use http::HeaderMap;
 use http::Method;
+use qubit_atomic::Atomic;
 use qubit_http::AsyncHttpHeaderInjector;
 use qubit_http::HttpCancellationToken;
 use qubit_http::HttpClientBuilder;
@@ -56,13 +55,13 @@ async fn test_same_source_interceptor_clone_remains_retry_owned() {
             Ok(())
         }
     }));
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     client.add_async_header_injector(AsyncHttpHeaderInjector::new({
         let flow_token = flow_token.clone();
         let attempts = Arc::clone(&attempts);
         move |_headers: &mut HeaderMap| {
             flow_token.cancel();
-            attempts.fetch_add(1, Ordering::SeqCst);
+            attempts.seq_cst().fetch_inc();
             Box::pin(std::future::pending::<HttpResult<()>>())
         }
     }));
@@ -74,6 +73,6 @@ async fn test_same_source_interceptor_clone_remains_retry_owned() {
     let error = client.execute(request).await.unwrap_err();
 
     assert_retry_failure(&error);
-    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(attempts.load_seq_cst(), 1);
     assert!(server.finish().await.is_empty());
 }

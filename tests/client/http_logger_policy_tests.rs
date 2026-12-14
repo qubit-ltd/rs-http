@@ -16,6 +16,7 @@ use http::StatusCode;
 use http::header::AUTHORIZATION;
 use http::header::CONTENT_TYPE;
 use http::header::SET_COOKIE;
+use qubit_atomic::Atomic;
 use qubit_http::HttpCancellationToken;
 use qubit_http::HttpClientBuilder;
 use qubit_http::HttpClientOptions;
@@ -858,7 +859,7 @@ fn test_execute_logs_and_sends_the_same_injected_headers_once() {
         .enable_all()
         .build()
         .expect("failed to build tokio runtime");
-    let injector_calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let injector_calls = std::sync::Arc::new(Atomic::<usize>::new(0));
 
     let logs = capture_trace_logs(|| {
         runtime.block_on(async {
@@ -876,7 +877,7 @@ fn test_execute_logs_and_sends_the_same_injected_headers_once() {
                 .expect("client should be created");
             let calls = injector_calls.clone();
             client.add_header_injector(HttpHeaderInjector::new(move |headers: &mut HeaderMap| {
-                calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                calls.seq_cst().fetch_inc();
                 headers.insert("x-attempt-probe", HeaderValue::from_static("final-value"));
                 Ok(())
             }));
@@ -892,7 +893,7 @@ fn test_execute_logs_and_sends_the_same_injected_headers_once() {
     });
 
     assert!(logs.contains("x-attempt-probe: [final-value]"));
-    assert_eq!(injector_calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+    assert_eq!(injector_calls.load_seq_cst(), 1);
 }
 
 #[test]
@@ -1273,10 +1274,10 @@ fn test_cross_client_redaction_retry_wait_cancellation_preserves_context() {
                 .options(execute_options)
                 .build()
                 .expect("execute client should be created");
-            let attempt_count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let attempt_count = std::sync::Arc::new(Atomic::<usize>::new(0));
             let observed_attempts = attempt_count.clone();
             execute_client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-                observed_attempts.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                observed_attempts.seq_cst().fetch_inc();
                 Err(HttpError::transport(
                     "deterministic retry failure at http://127.0.0.1:9/cross-client-policy-sentinel",
                 ))
@@ -1292,7 +1293,7 @@ fn test_cross_client_redaction_retry_wait_cancellation_preserves_context() {
             let waker = std::task::Waker::noop();
             let mut context = std::task::Context::from_waker(waker);
             assert!(std::future::Future::poll(future.as_mut(), &mut context).is_pending());
-            assert_eq!(attempt_count.load(std::sync::atomic::Ordering::SeqCst), 1);
+            assert_eq!(attempt_count.load_seq_cst(), 1);
 
             cancellation.cancel();
             let error = timeout(std::time::Duration::from_secs(3), future)

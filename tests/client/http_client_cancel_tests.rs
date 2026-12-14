@@ -10,8 +10,6 @@ use std::error::Error as _;
 use std::future::Future;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Wake;
@@ -22,6 +20,7 @@ use futures_util::StreamExt;
 use http::HeaderMap;
 use http::Method;
 use http::StatusCode;
+use qubit_atomic::Atomic;
 use qubit_http::AsyncHttpHeaderInjector;
 use qubit_http::HttpCancellationToken;
 use qubit_http::HttpClientBuilder;
@@ -134,10 +133,10 @@ async fn test_execute_request_with_pre_cancelled_token_skips_request_interceptor
         .options(options)
         .build()
         .expect("client should be created");
-    let interceptor_calls = Arc::new(AtomicUsize::new(0));
+    let interceptor_calls = Arc::new(Atomic::<usize>::new(0));
     let interceptor_calls_clone = Arc::clone(&interceptor_calls);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        interceptor_calls_clone.fetch_add(1, Ordering::Relaxed);
+        interceptor_calls_clone.relaxed().fetch_inc();
         Ok(())
     }));
 
@@ -154,7 +153,7 @@ async fn test_execute_request_with_pre_cancelled_token_skips_request_interceptor
         .expect_err("request should be cancelled");
 
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
-    assert_eq!(interceptor_calls.load(Ordering::Relaxed), 0);
+    assert_eq!(interceptor_calls.load_relaxed(), 0);
     assert_eq!(
         error
             .url
@@ -230,7 +229,7 @@ async fn test_execute_request_can_be_cancelled_while_preparing_async_headers() {
         .expect("client should be created");
     let token = HttpCancellationToken::new();
     let injector_token = token.clone();
-    let attempt_calls = Arc::new(AtomicUsize::new(0));
+    let attempt_calls = Arc::new(Atomic::<usize>::new(0));
     let injector_attempt_calls = Arc::clone(&attempt_calls);
     client.add_request_interceptor(HttpRequestInterceptor::new(|request: &mut HttpRequest| {
         assert!(
@@ -241,7 +240,7 @@ async fn test_execute_request_can_be_cancelled_while_preparing_async_headers() {
     }));
     client.add_async_header_injector(AsyncHttpHeaderInjector::new(move |_headers: &mut HeaderMap| {
         let injector_token = injector_token.clone();
-        injector_attempt_calls.fetch_add(1, Ordering::SeqCst);
+        injector_attempt_calls.seq_cst().fetch_inc();
         Box::pin(async move {
             injector_token.cancel();
             std::future::pending::<HttpResult<()>>().await
@@ -259,7 +258,7 @@ async fn test_execute_request_can_be_cancelled_while_preparing_async_headers() {
 
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
     assert_eq!(retry_error(&error).context().attempts(), 1);
-    assert_eq!(attempt_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(attempt_calls.load_seq_cst(), 1);
 
     let captured = timeout(Duration::from_secs(3), server.finish())
         .await
@@ -415,11 +414,11 @@ async fn test_execute_retry_sleep_can_be_cancelled() {
         .options(options)
         .build()
         .expect("client should be created");
-    let attempt_calls = Arc::new(AtomicUsize::new(0));
+    let attempt_calls = Arc::new(Atomic::<usize>::new(0));
     client.add_request_interceptor(HttpRequestInterceptor::new({
         let attempt_calls = Arc::clone(&attempt_calls);
         move |_request: &mut HttpRequest| {
-            attempt_calls.fetch_add(1, Ordering::SeqCst);
+            attempt_calls.seq_cst().fetch_inc();
             Err(HttpError::transport("deterministic retry failure"))
         }
     }));
@@ -456,7 +455,7 @@ async fn test_execute_retry_sleep_can_be_cancelled() {
     let last_error = retry.last_error().expect("cancelled retry keeps prior failure");
     assert_eq!(last_error.kind, HttpErrorKind::Transport);
     assert_ne!(error.kind, last_error.kind);
-    assert_eq!(attempt_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(attempt_calls.load_seq_cst(), 1);
 }
 
 #[tokio_test]
@@ -646,13 +645,13 @@ async fn test_retry_multi_attempt_response_uses_success_replacement_token() {
         .expect("client should be created");
     let first_token = HttpCancellationToken::new();
     let success_token = HttpCancellationToken::new();
-    let interceptor_calls = Arc::new(AtomicUsize::new(0));
+    let interceptor_calls = Arc::new(Atomic::<usize>::new(0));
     client.add_request_interceptor(HttpRequestInterceptor::new({
         let first_token = first_token.clone();
         let success_token = success_token.clone();
         let interceptor_calls = Arc::clone(&interceptor_calls);
         move |request: &mut HttpRequest| {
-            let attempt = interceptor_calls.fetch_add(1, Ordering::SeqCst);
+            let attempt = interceptor_calls.seq_cst().fetch_inc();
             let token = if attempt == 0 {
                 first_token.clone()
             } else {
@@ -672,7 +671,7 @@ async fn test_retry_multi_attempt_response_uses_success_replacement_token() {
         .execute(request)
         .await
         .expect("second attempt should return a response");
-    assert_eq!(interceptor_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(interceptor_calls.load_seq_cst(), 2);
     let body = response.bytes();
     pin!(body);
     let waker = Waker::noop();
@@ -728,11 +727,11 @@ async fn test_retry_multi_attempt_failed_clear_does_not_leak_to_response() {
         .options(options)
         .build()
         .expect("client should be created");
-    let interceptor_calls = Arc::new(AtomicUsize::new(0));
+    let interceptor_calls = Arc::new(Atomic::<usize>::new(0));
     client.add_request_interceptor(HttpRequestInterceptor::new({
         let interceptor_calls = Arc::clone(&interceptor_calls);
         move |request: &mut HttpRequest| {
-            if interceptor_calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            if interceptor_calls.seq_cst().fetch_inc() == 0 {
                 request.clear_cancellation_token();
             }
             Ok(())
@@ -748,7 +747,7 @@ async fn test_retry_multi_attempt_failed_clear_does_not_leak_to_response() {
         .execute(request)
         .await
         .expect("second attempt should return a response");
-    assert_eq!(interceptor_calls.load(Ordering::SeqCst), 2);
+    assert_eq!(interceptor_calls.load_seq_cst(), 2);
     let body = response.bytes();
     pin!(body);
     let waker = Waker::noop();
@@ -791,13 +790,13 @@ async fn test_retry_interceptor_replacement_token_controls_attempt_io() {
             Ok(())
         }
     }));
-    let attempt_calls = Arc::new(AtomicUsize::new(0));
+    let attempt_calls = Arc::new(Atomic::<usize>::new(0));
     client.add_async_header_injector(AsyncHttpHeaderInjector::new({
         let replacement_token = replacement_token.clone();
         let attempt_calls = Arc::clone(&attempt_calls);
         move |_headers: &mut HeaderMap| {
             replacement_token.cancel();
-            attempt_calls.fetch_add(1, Ordering::SeqCst);
+            attempt_calls.seq_cst().fetch_inc();
             Box::pin(std::future::pending::<HttpResult<()>>())
         }
     }));
@@ -812,7 +811,7 @@ async fn test_retry_interceptor_replacement_token_controls_attempt_io() {
         .await
         .expect_err("replacement token should cancel attempt I/O");
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
-    assert_eq!(attempt_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(attempt_calls.load_seq_cst(), 1);
     assert!(!flow_token.is_cancelled());
 
     let captured = server.finish().await;

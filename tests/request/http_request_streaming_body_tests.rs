@@ -7,12 +7,11 @@
 // =============================================================================
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 
 use bytes::Bytes;
 use futures_util::stream;
 use http::Method;
+use qubit_atomic::Atomic;
 use qubit_http::HttpClientBuilder;
 use qubit_http::HttpRequestBody;
 use qubit_http::HttpRequestBodyByteStream;
@@ -44,15 +43,15 @@ fn test_http_request_streaming_body_sets_request_body_to_empty_placeholder() {
 
 #[test]
 fn test_try_new_is_lazy_cloneable_and_debuggable() {
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let calls_for_factory = Arc::clone(&calls);
     let body = HttpRequestStreamingBody::try_new(move || {
-        calls_for_factory.fetch_add(1, Ordering::Relaxed);
+        calls_for_factory.relaxed().fetch_inc();
         Box::pin(async { Ok(Box::pin(stream::empty()) as HttpRequestBodyByteStream) })
     });
     let clone = body.clone();
     assert!(format!("{clone:?}").contains("HttpRequestStreamingBody"));
-    assert_eq!(calls.load(Ordering::Relaxed), 0);
+    assert_eq!(calls.load_relaxed(), 0);
 }
 
 #[test]

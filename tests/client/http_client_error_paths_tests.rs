@@ -6,13 +6,12 @@
 //    Licensed under the Apache License, Version 2.0.
 // =============================================================================
 
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use http::Method;
 use http::StatusCode;
 use httpdate::fmt_http_date;
+use qubit_atomic::Atomic;
 use qubit_http::HttpBodyCaptureEnd;
 use qubit_http::HttpCancellationToken;
 use qubit_http::HttpClientBuilder;
@@ -57,10 +56,10 @@ async fn test_interceptor_non_http_scheme_does_not_retry() {
     options.retry.max_attempts = 3;
     options.retry.backoff = BackoffPolicy::immediate();
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let calls = std::sync::Arc::new(AtomicUsize::new(0));
+    let calls = std::sync::Arc::new(Atomic::<usize>::new(0));
     let captured = calls.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        captured.fetch_add(1, Ordering::SeqCst);
+        captured.seq_cst().fetch_inc();
         request.set_path("ftp://sensitive.invalid/path");
         Ok(())
     }));
@@ -72,7 +71,7 @@ async fn test_interceptor_non_http_scheme_does_not_retry() {
     let diagnostics = error.retry_diagnostics().expect("retry diagnostics should be attached");
     assert_eq!(diagnostics.attempts(), 1);
     assert_eq!(diagnostics.termination(), HttpRetryTermination::Aborted);
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
     assert!(!error.message.contains("sensitive.invalid"));
 }
 

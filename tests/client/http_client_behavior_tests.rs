@@ -11,8 +11,6 @@ use std::io::ErrorKind;
 use std::net::TcpListener;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use http::HeaderMap;
@@ -20,6 +18,7 @@ use http::HeaderName;
 use http::HeaderValue;
 use http::Method;
 use http::StatusCode;
+use qubit_atomic::Atomic;
 use qubit_http::AsyncHttpHeaderInjector;
 use qubit_http::HttpClientBuilder;
 use qubit_http::HttpClientOptions;
@@ -260,11 +259,11 @@ async fn same_origin_rejects_before_sync_injector() {
     let mut options = HttpClientOptions::default();
     options.base_url = Some(url::Url::parse("http://127.0.0.1:1/").unwrap());
     let client = HttpClientBuilder::new().options(options).build().unwrap();
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let injector_calls = calls.clone();
     let mut client = client;
     client.add_header_injector(HttpHeaderInjector::new(move |_headers: &mut HeaderMap| {
-        injector_calls.fetch_add(1, Ordering::SeqCst);
+        injector_calls.seq_cst().fetch_inc();
         Err(HttpError::other("sync injector should not run"))
     }));
 
@@ -274,7 +273,7 @@ async fn same_origin_rejects_before_sync_injector() {
         .unwrap_err();
 
     assert_eq!(error.kind, HttpErrorKind::OriginPolicy);
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[tokio_test]
@@ -283,13 +282,13 @@ async fn same_origin_rejects_before_async_injector() {
     options.base_url = Some(url::Url::parse("http://127.0.0.1:1/").unwrap());
     options.timeouts.response_header_timeout = Duration::from_millis(50);
     let client = HttpClientBuilder::new().options(options).build().unwrap();
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let injector_calls = calls.clone();
     let mut client = client;
     client.add_async_header_injector(AsyncHttpHeaderInjector::new(move |_headers: &mut HeaderMap| {
         let injector_calls = injector_calls.clone();
         Box::pin(async move {
-            injector_calls.fetch_add(1, Ordering::SeqCst);
+            injector_calls.seq_cst().fetch_inc();
             std::future::pending::<qubit_http::HttpResult<()>>().await
         })
     }));
@@ -303,7 +302,7 @@ async fn same_origin_rejects_before_async_injector() {
     .unwrap_err();
 
     assert_eq!(error.kind, HttpErrorKind::OriginPolicy);
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(calls.load_seq_cst(), 0);
 }
 
 #[tokio_test]
@@ -563,14 +562,14 @@ async fn test_same_origin_redirect_honors_max_redirects() {
     options.retry.enabled = true;
     options.retry.max_attempts = 2;
     options.retry.backoff = BackoffPolicy::immediate();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed_attempts = Arc::clone(&attempts);
     let mut client = HttpClientBuilder::new()
         .options(options)
         .build()
         .expect("client should be created");
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        observed_attempts.fetch_add(1, Ordering::SeqCst);
+        observed_attempts.seq_cst().fetch_inc();
         Ok(())
     }));
 
@@ -589,7 +588,7 @@ async fn test_same_origin_redirect_honors_max_redirects() {
     assert_eq!(captured.len(), 2);
     assert_eq!(captured[1].target, "/again");
     assert_eq!(
-        attempts.load(Ordering::SeqCst),
+        attempts.load_seq_cst(),
         1,
         "default policy must not retry this error"
     );
@@ -988,11 +987,11 @@ async fn test_execute_applies_response_interceptor_for_unconsumed_body() {
     let mut options = HttpClientOptions::default();
     options.base_url = Some(server.base_url());
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let called = Arc::new(AtomicUsize::new(0));
+    let called = Arc::new(Atomic::<usize>::new(0));
     let called_for_interceptor = Arc::clone(&called);
     client.add_response_interceptor(HttpResponseInterceptor::new(
         move |_meta: &mut HttpResponseInterceptorContext| {
-            called_for_interceptor.fetch_add(1, Ordering::Relaxed);
+            called_for_interceptor.relaxed().fetch_inc();
             Ok(())
         },
     ));
@@ -1000,7 +999,7 @@ async fn test_execute_applies_response_interceptor_for_unconsumed_body() {
     let request = client.request(Method::GET, "/stream-response-interceptor").build();
     let response = client.execute(request).await.unwrap();
     assert_eq!(response.status().as_u16(), 200);
-    assert_eq!(called.load(Ordering::Relaxed), 1);
+    assert_eq!(called.load_relaxed(), 1);
 }
 
 #[tokio_test]
@@ -1304,10 +1303,10 @@ async fn test_retry_status_code_allowlist_can_disable_retry_for_503() {
     options.retry.max_attempts = 3;
     options.retry.retry_status_codes = Some(vec![StatusCode::TOO_MANY_REQUESTS]);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        attempts_for_interceptor.relaxed().fetch_inc();
         Ok(())
     }));
 
@@ -1317,7 +1316,7 @@ async fn test_retry_status_code_allowlist_can_disable_retry_for_503() {
     let inner = retry_abort_inner_http(&error);
     assert_eq!(inner.kind, HttpErrorKind::Status);
     assert_eq!(inner.status, Some(StatusCode::SERVICE_UNAVAILABLE));
-    assert_eq!(attempts.load(Ordering::Relaxed), 1);
+    assert_eq!(attempts.load_relaxed(), 1);
 }
 
 #[tokio_test]
@@ -1336,10 +1335,10 @@ async fn test_retry_status_code_allowlist_can_enable_retry_for_503() {
     options.retry.retry_status_codes = Some(vec![StatusCode::SERVICE_UNAVAILABLE]);
     options.retry.retry_error_kinds = Some(vec![HttpErrorKind::Status]);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        attempts_for_interceptor.relaxed().fetch_inc();
         Ok(())
     }));
 
@@ -1348,7 +1347,7 @@ async fn test_retry_status_code_allowlist_can_enable_retry_for_503() {
     assert_eq!(error.kind, HttpErrorKind::Transport);
     let inner = retry_abort_inner_http(&error);
     assert_eq!(inner.kind, HttpErrorKind::Transport);
-    assert_eq!(attempts.load(Ordering::Relaxed), 2);
+    assert_eq!(attempts.load_relaxed(), 2);
 }
 
 #[tokio_test]
@@ -1360,10 +1359,10 @@ async fn test_retry_error_kind_allowlist_can_disable_transport_retry() {
     options.retry.max_attempts = 3;
     options.retry.retry_error_kinds = Some(vec![HttpErrorKind::ReadTimeout]);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        attempts_for_interceptor.relaxed().fetch_inc();
         Ok(())
     }));
 
@@ -1377,7 +1376,7 @@ async fn test_retry_error_kind_allowlist_can_disable_transport_retry() {
     assert_eq!(error.kind, HttpErrorKind::Transport);
     let inner = retry_abort_inner_http(&error);
     assert_eq!(inner.kind, HttpErrorKind::Transport);
-    assert_eq!(attempts.load(Ordering::Relaxed), 1);
+    assert_eq!(attempts.load_relaxed(), 1);
 }
 
 #[tokio_test]
@@ -1556,8 +1555,8 @@ async fn test_review_contract_retry_after_error_and_success_interceptor() {
         body: b"ok".to_vec(),
     })
     .await;
-    let error_calls = Arc::new(AtomicUsize::new(0));
-    let success_calls = Arc::new(AtomicUsize::new(0));
+    let error_calls = Arc::new(Atomic::<usize>::new(0));
+    let success_calls = Arc::new(Atomic::<usize>::new(0));
 
     let mut error_options = HttpClientOptions::default();
     error_options.base_url = Some(error_server.base_url());
@@ -1565,7 +1564,7 @@ async fn test_review_contract_retry_after_error_and_success_interceptor() {
     let error_calls_for_interceptor = Arc::clone(&error_calls);
     error_client.add_response_interceptor(HttpResponseInterceptor::new(
         move |_context: &mut HttpResponseInterceptorContext| {
-            error_calls_for_interceptor.fetch_add(1, Ordering::Relaxed);
+            error_calls_for_interceptor.relaxed().fetch_inc();
             Ok(())
         },
     ));
@@ -1575,7 +1574,7 @@ async fn test_review_contract_retry_after_error_and_success_interceptor() {
         .expect_err("429 should be returned through HttpError");
     assert_eq!(error.status, Some(StatusCode::TOO_MANY_REQUESTS));
     assert_eq!(error.retry_after, Some(Duration::from_secs(2)));
-    assert_eq!(error_calls.load(Ordering::Relaxed), 0);
+    assert_eq!(error_calls.load_relaxed(), 0);
     error_server.finish().await;
 
     let mut success_options = HttpClientOptions::default();
@@ -1584,7 +1583,7 @@ async fn test_review_contract_retry_after_error_and_success_interceptor() {
     let success_calls_for_interceptor = Arc::clone(&success_calls);
     success_client.add_response_interceptor(HttpResponseInterceptor::new(
         move |_context: &mut HttpResponseInterceptorContext| {
-            success_calls_for_interceptor.fetch_add(1, Ordering::Relaxed);
+            success_calls_for_interceptor.relaxed().fetch_inc();
             Ok(())
         },
     ));
@@ -1593,7 +1592,7 @@ async fn test_review_contract_retry_after_error_and_success_interceptor() {
         .await
         .expect("200 should succeed");
     assert_eq!(response.retry_after_hint(), None);
-    assert_eq!(success_calls.load(Ordering::Relaxed), 1);
+    assert_eq!(success_calls.load_relaxed(), 1);
     success_server.finish().await;
 }
 
@@ -1630,25 +1629,25 @@ async fn test_review_contract_cross_client_snapshot() {
     executor_options.retry.backoff = BackoffPolicy::immediate();
     let mut executor = HttpClientBuilder::new().options(executor_options).build().unwrap();
     executor.add_header("x-client", "executor").unwrap();
-    let request_calls = Arc::new(AtomicUsize::new(0));
+    let request_calls = Arc::new(Atomic::<usize>::new(0));
     let request_calls_for_interceptor = Arc::clone(&request_calls);
     executor.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        request_calls_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        request_calls_for_interceptor.relaxed().fetch_inc();
         Ok(())
     }));
-    let response_calls = Arc::new(AtomicUsize::new(0));
+    let response_calls = Arc::new(Atomic::<usize>::new(0));
     let response_calls_for_interceptor = Arc::clone(&response_calls);
     executor.add_response_interceptor(HttpResponseInterceptor::new(
         move |_context: &mut HttpResponseInterceptorContext| {
-            response_calls_for_interceptor.fetch_add(1, Ordering::Relaxed);
+            response_calls_for_interceptor.relaxed().fetch_inc();
             Ok(())
         },
     ));
 
     let response = executor.execute(request).await.expect("executor should send snapshot");
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(request_calls.load(Ordering::Relaxed), 2);
-    assert_eq!(response_calls.load(Ordering::Relaxed), 1);
+    assert_eq!(request_calls.load_relaxed(), 2);
+    assert_eq!(response_calls.load_relaxed(), 1);
     let captured = originating_server.finish().await;
     assert_eq!(captured.len(), 2);
     assert_eq!(captured[0].target, "/snapshot");

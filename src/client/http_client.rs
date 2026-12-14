@@ -943,14 +943,13 @@ mod tests {
     use std::error::Error as StdError;
     use std::io;
     use std::sync::Arc;
-    use std::sync::atomic::AtomicUsize;
-    use std::sync::atomic::Ordering;
     use std::time::Duration;
     use std::time::Instant;
 
     use http::Method;
     use http::Response;
     use http::StatusCode;
+    use qubit_atomic::Atomic;
     use qubit_redact::RedactionPolicy;
     use qubit_redact::Sensitivity;
     use qubit_retry::AttemptFailure;
@@ -1124,10 +1123,10 @@ mod tests {
         // The test backend uses h2 prior knowledge; retry remains at its
         // default reqwest policy and qubit-http outer retry is disabled.
         let mut client = HttpClient::new(backend, options);
-        let calls = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::new(Atomic::<usize>::new(0));
         let calls_for_interceptor = Arc::clone(&calls);
         client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut crate::HttpRequest| {
-            calls_for_interceptor.fetch_add(1, Ordering::Relaxed);
+            calls_for_interceptor.relaxed().fetch_inc();
             Ok(())
         }));
 
@@ -1150,7 +1149,7 @@ mod tests {
             panic!("reqwest should recover REFUSED_STREAM: {chain}");
         });
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        assert_eq!(calls.load_relaxed(), 1);
     }
 
     #[tokio::test]
@@ -1191,10 +1190,10 @@ mod tests {
             ..HttpClientOptions::default()
         };
         let mut client = HttpClient::new(backend, options);
-        let calls = Arc::new(AtomicUsize::new(0));
+        let calls = Arc::new(Atomic::<usize>::new(0));
         let calls_for_interceptor = Arc::clone(&calls);
         client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut crate::HttpRequest| {
-            calls_for_interceptor.fetch_add(1, Ordering::Relaxed);
+            calls_for_interceptor.relaxed().fetch_inc();
             Ok(())
         }));
 
@@ -1216,6 +1215,6 @@ mod tests {
         assert!(result.is_err(), "persistent REFUSED_STREAM should fail");
         // reqwest 0.13.5 allows up to two protocol retries after the initial stream.
         assert!((1..=3).contains(&streams), "unexpected HTTP/2 stream count: {streams}");
-        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        assert_eq!(calls.load_relaxed(), 1);
     }
 }

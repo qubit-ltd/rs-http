@@ -9,15 +9,13 @@
 use std::error::Error as StdError;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 use std::time::Instant;
 
 use futures_util::StreamExt;
 use http::Method;
 use http::StatusCode;
+use qubit_atomic::Atomic;
 use qubit_http::HttpClientBuilder;
 use qubit_http::HttpClientOptions;
 use qubit_http::HttpError;
@@ -592,14 +590,14 @@ async fn test_request_retry_override_honor_retry_after_does_not_block_runtime_th
         .build()
         .expect("client should be created");
 
-    let tick_count = Arc::new(AtomicUsize::new(0));
-    let stop_ticker = Arc::new(AtomicBool::new(false));
+    let tick_count = Arc::new(Atomic::<usize>::new(0));
+    let stop_ticker = Arc::new(Atomic::<bool>::new(false));
     let tick_count_for_task = Arc::clone(&tick_count);
     let stop_ticker_for_task = Arc::clone(&stop_ticker);
     let ticker = spawn(async move {
-        while !stop_ticker_for_task.load(Ordering::Relaxed) {
+        while !stop_ticker_for_task.load_relaxed() {
             sleep(Duration::from_millis(50)).await;
-            tick_count_for_task.fetch_add(1, Ordering::Relaxed);
+            tick_count_for_task.relaxed().fetch_inc();
         }
     });
 
@@ -613,13 +611,13 @@ async fn test_request_retry_override_honor_retry_after_does_not_block_runtime_th
         .expect("request should succeed after retry");
     assert_eq!(response.status(), StatusCode::OK);
 
-    stop_ticker.store(true, Ordering::Relaxed);
+    stop_ticker.store_relaxed(true);
     timeout(Duration::from_secs(2), ticker)
         .await
         .expect("ticker join timed out")
         .expect("ticker task panicked");
     assert!(
-        tick_count.load(Ordering::Relaxed) >= 5,
+        tick_count.load_relaxed() >= 5,
         "ticker should keep running while honoring Retry-After without blocking runtime"
     );
 
@@ -646,10 +644,10 @@ async fn test_retry_eligibility_uses_intercepted_method() {
         .options(options)
         .build()
         .expect("client should be created");
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let observed = calls.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_method(Method::POST);
         Ok(())
     }));
@@ -659,7 +657,7 @@ async fn test_retry_eligibility_uses_intercepted_method() {
         .expect_err("intercepted POST is not replayable by the default policy");
     assert_eq!(error.kind, HttpErrorKind::Status);
     assert_eq!(error.method, Some(Method::POST));
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(calls.load_seq_cst(), 1);
     assert_eq!(server.finish().await.method, "POST");
 }
 
@@ -684,10 +682,10 @@ async fn test_intercepted_post_retries_when_final_override_allows_it() {
     options.retry.max_attempts = 2;
     options.retry.backoff = BackoffPolicy::immediate();
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let observed = calls.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_method(Method::POST);
         request.set_retry_override(
             qubit_http::HttpRequestRetryOverride::new().with_method_policy(HttpRetryMethodPolicy::AllMethods),
@@ -699,7 +697,7 @@ async fn test_intercepted_post_retries_when_final_override_allows_it() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert_eq!(calls.load_seq_cst(), 2);
     let requests = server.finish().await;
     assert_eq!(requests.len(), 2);
     assert!(requests.iter().all(|request| request.method == "POST"));
@@ -719,10 +717,10 @@ async fn test_original_post_is_not_admitted_after_interceptor_changes_to_get() {
     options.retry.max_attempts = 3;
     options.retry.backoff = BackoffPolicy::immediate();
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_method(Method::GET);
         Ok(())
     }));
@@ -731,7 +729,7 @@ async fn test_original_post_is_not_admitted_after_interceptor_changes_to_get() {
         .await
         .unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::Status);
-    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(attempts.load_seq_cst(), 1);
     assert_eq!(server.finish().await.method, "GET");
 }
 
@@ -742,10 +740,10 @@ async fn test_interceptor_transport_failure_uses_final_method_and_preserves_retr
     options.retry.max_attempts = 3;
     options.retry.backoff = BackoffPolicy::immediate();
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_method(Method::POST);
         Err(HttpError::transport("interceptor transport failure"))
     }));
@@ -754,7 +752,7 @@ async fn test_interceptor_transport_failure_uses_final_method_and_preserves_retr
         .await
         .unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::Transport);
-    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(attempts.load_seq_cst(), 1);
     let retry = error
         .source
         .as_deref()
@@ -777,10 +775,10 @@ async fn test_interceptor_force_disable_stops_an_admitted_retry_flow() {
     options.retry.max_attempts = 3;
     options.retry.backoff = BackoffPolicy::immediate();
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_retry_override(HttpRequestRetryOverride::new().force_disable());
         Ok(())
     }));
@@ -789,6 +787,6 @@ async fn test_interceptor_force_disable_stops_an_admitted_retry_flow() {
         .await
         .unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::Status);
-    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(attempts.load_seq_cst(), 1);
     let _ = server.finish().await;
 }

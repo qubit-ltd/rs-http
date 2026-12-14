@@ -10,8 +10,6 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -22,6 +20,7 @@ use futures_util::stream;
 use http::HeaderMap;
 use http::Method;
 use http::StatusCode;
+use qubit_atomic::Atomic;
 use qubit_http::AsyncHttpHeaderInjector;
 use qubit_http::HttpClientBuilder;
 use qubit_http::HttpClientOptions;
@@ -257,7 +256,7 @@ async fn test_retry_max_duration_allows_admitted_request_to_finish_after_budget(
         .build()
         .expect("client should be created");
 
-    let attempt_count = Arc::new(AtomicUsize::new(0));
+    let attempt_count = Arc::new(Atomic::<usize>::new(0));
     let (admitted_tx, admitted_rx) = oneshot::channel();
     let (release_tx, release_rx) = oneshot::channel();
     let admitted_tx = Arc::new(Mutex::new(Some(admitted_tx)));
@@ -267,7 +266,7 @@ async fn test_retry_max_duration_allows_admitted_request_to_finish_after_budget(
         let admitted_tx = Arc::clone(&admitted_tx);
         let release_rx = Arc::clone(&release_rx);
         move |_headers: &mut HeaderMap| {
-            let attempt = attempt_count.fetch_add(1, Ordering::SeqCst);
+            let attempt = attempt_count.seq_cst().fetch_inc();
             if attempt == 1 {
                 let admitted_tx = admitted_tx
                     .lock()

@@ -7,13 +7,12 @@
 // =============================================================================
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use bytes::Bytes;
 use futures_util::stream;
 use http::Method;
+use qubit_atomic::Atomic;
 use qubit_http::HttpCancellationToken;
 use qubit_http::HttpClientBuilder;
 use qubit_http::HttpClientOptions;
@@ -41,13 +40,13 @@ async fn test_try_streaming_body_preparation_error_sends_nothing() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/upload", listener.local_addr().unwrap());
     let client = HttpClientBuilder::new().build().unwrap();
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let calls_for_factory = Arc::clone(&calls);
     let request = client
         .request(Method::POST, &url)
         .query_param("batch", "upload-1")
         .try_streaming_body(move || {
-            calls_for_factory.fetch_add(1, Ordering::Relaxed);
+            calls_for_factory.relaxed().fetch_inc();
             Box::pin(async {
                 Err(HttpError::decode(
                     "failed to prepare https://alice:pwsecret@example.test/?access_token=tokensecret",
@@ -71,7 +70,7 @@ async fn test_try_streaming_body_preparation_error_sends_nothing() {
         Some(format!("{url}?batch=upload-1").as_str())
     );
     assert!(std::error::Error::source(&error).is_some());
-    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(calls.load_relaxed(), 1);
     assert!(!format!("{error}\n{error:?}").contains("pwsecret"));
     assert!(!format!("{error}\n{error:?}").contains("tokensecret"));
     assert!(timeout(Duration::from_millis(100), listener.accept()).await.is_err());
@@ -139,13 +138,13 @@ async fn test_try_streaming_body_upload_and_factory_runs_once() {
         body: b"ok".to_vec(),
     })
     .await;
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let calls_for_factory = Arc::clone(&calls);
     let client = HttpClientBuilder::new().build().unwrap();
     let request = client
         .request(Method::POST, server.base_url().as_str())
         .try_streaming_body(move || {
-            calls_for_factory.fetch_add(1, Ordering::Relaxed);
+            calls_for_factory.relaxed().fetch_inc();
             Box::pin(async {
                 Ok(Box::pin(stream::iter([Ok(Bytes::from_static(b"upload"))])) as HttpRequestBodyByteStream)
             })
@@ -158,7 +157,7 @@ async fn test_try_streaming_body_upload_and_factory_runs_once() {
         .unwrap();
     let captured = timeout(Duration::from_secs(3), server.finish()).await.unwrap();
     assert_eq!(captured.body, b"upload");
-    assert_eq!(calls.load(Ordering::Relaxed), 1);
+    assert_eq!(calls.load_relaxed(), 1);
 }
 
 #[tokio_test]
@@ -201,12 +200,12 @@ async fn test_try_streaming_body_transport_preparation_retries_factory() {
     options.retry.backoff = BackoffPolicy::immediate();
     options.retry.method_policy = HttpRetryMethodPolicy::AllMethods;
     let client = HttpClientBuilder::new().options(options).build().unwrap();
-    let calls = Arc::new(AtomicUsize::new(0));
+    let calls = Arc::new(Atomic::<usize>::new(0));
     let calls_for_factory = Arc::clone(&calls);
     let request = client
         .request(Method::POST, server.base_url().as_str())
         .try_streaming_body(move || {
-            let attempt = calls_for_factory.fetch_add(1, Ordering::Relaxed);
+            let attempt = calls_for_factory.relaxed().fetch_inc();
             Box::pin(async move {
                 if attempt == 0 {
                     Err(HttpError::transport("temporary preparation failure"))
@@ -220,7 +219,7 @@ async fn test_try_streaming_body_transport_preparation_retries_factory() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(calls.load(Ordering::Relaxed), 2);
+    assert_eq!(calls.load_relaxed(), 2);
     let captured = timeout(Duration::from_secs(3), server.finish()).await.unwrap();
     assert_eq!(captured.body, b"upload");
 }
@@ -301,7 +300,7 @@ async fn run_upload_redirect(status: u16, body_kind: UploadBodyKind) {
         .options(options)
         .build()
         .expect("client should be created");
-    let factory_calls = Arc::new(AtomicUsize::new(0));
+    let factory_calls = Arc::new(Atomic::<usize>::new(0));
     let mut builder = client.request(Method::POST, "/upload");
     builder = match body_kind {
         UploadBodyKind::Bytes => builder.bytes_body(Bytes::from_static(b"payload")),
@@ -309,7 +308,7 @@ async fn run_upload_redirect(status: u16, body_kind: UploadBodyKind) {
         UploadBodyKind::Factory => {
             let calls = Arc::clone(&factory_calls);
             builder.streaming_body(move || {
-                calls.fetch_add(1, Ordering::Relaxed);
+                calls.relaxed().fetch_inc();
                 Box::pin(async {
                     Box::pin(stream::iter(vec![Ok(Bytes::from_static(b"payload"))])) as HttpRequestBodyByteStream
                 })
@@ -342,7 +341,7 @@ async fn run_upload_redirect(status: u16, body_kind: UploadBodyKind) {
         assert_eq!(captured[1].body, b"payload");
     }
     if matches!(body_kind, UploadBodyKind::Factory) {
-        assert_eq!(factory_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(factory_calls.load_relaxed(), 1);
     }
 }
 
@@ -586,17 +585,17 @@ async fn test_execute_with_streaming_body_factory_supports_retry_rebuild() {
         .build()
         .expect("client should be created");
 
-    let stream_factory_calls = Arc::new(AtomicUsize::new(0));
-    let stream_factory_entries = Arc::new(AtomicUsize::new(0));
+    let stream_factory_calls = Arc::new(Atomic::<usize>::new(0));
+    let stream_factory_entries = Arc::new(Atomic::<usize>::new(0));
     let stream_factory_calls_for_builder = Arc::clone(&stream_factory_calls);
     let stream_factory_entries_for_builder = Arc::clone(&stream_factory_entries);
     let request = client
         .request(Method::POST, "/streaming-body-factory")
         .streaming_body(move || {
-            stream_factory_entries_for_builder.fetch_add(1, Ordering::Relaxed);
+            stream_factory_entries_for_builder.relaxed().fetch_inc();
             let stream_factory_calls_for_future = Arc::clone(&stream_factory_calls_for_builder);
             Box::pin(async move {
-                stream_factory_calls_for_future.fetch_add(1, Ordering::Relaxed);
+                stream_factory_calls_for_future.relaxed().fetch_inc();
                 Box::pin(stream::unfold(0, |index| async move {
                     let chunk = match index {
                         0 => Some(Bytes::from_static(b"part-1-")),
@@ -610,16 +609,16 @@ async fn test_execute_with_streaming_body_factory_supports_retry_rebuild() {
             })
         })
         .build();
-    assert_eq!(stream_factory_entries.load(Ordering::Relaxed), 0);
-    assert_eq!(stream_factory_calls.load(Ordering::Relaxed), 0);
+    assert_eq!(stream_factory_entries.load_relaxed(), 0);
+    assert_eq!(stream_factory_calls.load_relaxed(), 0);
 
     let response = timeout(Duration::from_secs(15), client.execute(request))
         .await
         .expect("execute timed out")
         .expect("request should succeed after retry");
     assert_eq!(response.status().as_u16(), 200);
-    assert_eq!(stream_factory_entries.load(Ordering::Relaxed), 2);
-    assert_eq!(stream_factory_calls.load(Ordering::Relaxed), 2);
+    assert_eq!(stream_factory_entries.load_relaxed(), 2);
+    assert_eq!(stream_factory_calls.load_relaxed(), 2);
 
     let captured = timeout(Duration::from_secs(3), server.finish())
         .await

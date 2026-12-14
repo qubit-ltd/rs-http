@@ -7,11 +7,10 @@
 // =============================================================================
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use http::Method;
+use qubit_atomic::Atomic;
 use qubit_http::HttpClientBuilder;
 use qubit_http::HttpClientOptions;
 use qubit_http::HttpErrorKind;
@@ -23,15 +22,15 @@ use tokio::time::timeout;
 use crate::common::ResponsePlan;
 use crate::common::spawn_one_shot_server;
 
-async fn spawn_tls_stall_server() -> (String, Arc<AtomicUsize>, JoinHandle<()>) {
+async fn spawn_tls_stall_server() -> (String, Arc<Atomic<usize>>, JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind TLS stall listener");
     let address = listener.local_addr().expect("read listener address");
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed_attempts = Arc::clone(&attempts);
     let task = tokio::spawn(async move {
         let mut streams = Vec::new();
         while let Ok((stream, _)) = listener.accept().await {
-            observed_attempts.fetch_add(1, Ordering::SeqCst);
+            observed_attempts.seq_cst().fetch_inc();
             // Keep TCP connections open without sending a TLS ServerHello.
             streams.push(stream);
         }
@@ -68,7 +67,7 @@ async fn test_backend_error_mapper_classifies_tls_handshake_timeout_as_connect_t
     assert!(error.source.is_some(), "underlying reqwest error should be retained");
     assert_eq!(error.method, Some(Method::GET));
     assert_eq!(error.url.as_ref().map(url::Url::as_str), Some(url.as_str()));
-    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(attempts.load_seq_cst(), 2);
 
     listener_task.abort();
     let _ = listener_task.await;
