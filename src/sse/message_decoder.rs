@@ -79,8 +79,7 @@ pub(crate) fn decode_messages_from_stream_with_limits(
 #[cfg(test)]
 mod poll_audit_tests {
     use std::sync::Arc;
-    use std::sync::atomic::AtomicUsize;
-    use std::sync::atomic::Ordering;
+    use qubit_atomic::Atomic;
     use std::task::Wake;
     use std::task::Waker;
 
@@ -90,30 +89,30 @@ mod poll_audit_tests {
     use super::decode_messages_from_stream_with_limits;
     use crate::HttpByteStream;
 
-    struct CountWake(AtomicUsize);
+    struct CountWake(Atomic<usize>);
 
     impl Wake for CountWake {
         fn wake(self: Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
+            self.0.seq_cst().fetch_inc();
         }
 
         fn wake_by_ref(self: &Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
+            self.0.seq_cst().fetch_inc();
         }
     }
 
     #[tokio::test(flavor = "current_thread")]
     async fn test_immediately_ready_sse_input_yields_with_bounded_outer_poll_work() {
         const HEARTBEATS: usize = 4_096;
-        let side_task_ran = Arc::new(AtomicUsize::new(0));
+        let side_task_ran = Arc::new(Atomic::<usize>::new(0));
         let side_task_flag = Arc::clone(&side_task_ran);
         tokio::spawn(async move {
-            side_task_flag.store(1, Ordering::SeqCst);
+            side_task_flag.store_seq_cst(1);
         });
-        let task_before_final_chunk = Arc::new(AtomicUsize::new(0));
+        let task_before_final_chunk = Arc::new(Atomic::<usize>::new(0));
         let task_observed = Arc::clone(&task_before_final_chunk);
         let side_task_observed = Arc::clone(&side_task_ran);
-        let consumed = Arc::new(AtomicUsize::new(0));
+        let consumed = Arc::new(Atomic::<usize>::new(0));
         let source_count = Arc::clone(&consumed);
         let mut input_chunks = Vec::with_capacity(HEARTBEATS * 2 + 1);
         for _ in 0..HEARTBEATS {
@@ -122,15 +121,15 @@ mod poll_audit_tests {
         }
         input_chunks.push(Bytes::from_static(b"data: ok\n\n"));
         let chunks = futures_util::stream::iter(input_chunks).inspect(move |chunk| {
-            source_count.fetch_add(1, Ordering::SeqCst);
+            source_count.seq_cst().fetch_inc();
             if chunk.as_ref() == b"data: ok\n\n" {
-                task_observed.store(side_task_observed.load(Ordering::SeqCst), Ordering::SeqCst);
+                task_observed.store_seq_cst(side_task_observed.load_seq_cst());
             }
         });
         let input: HttpByteStream = Box::pin(chunks.map(Ok));
         let mut output = decode_messages_from_stream_with_limits(input, 128, 256);
 
-        let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
+        let wake_counter = Arc::new(CountWake(Atomic::<usize>::new(0)));
         let waker = Waker::from(Arc::clone(&wake_counter));
         let mut context = std::task::Context::from_waker(&waker);
         let polled = std::future::poll_fn(|_| {
@@ -140,19 +139,19 @@ mod poll_audit_tests {
         .await;
 
         assert!(polled.is_pending(), "decoder should yield before draining the input");
-        let first_poll_consumed = consumed.load(Ordering::SeqCst);
+        let first_poll_consumed = consumed.load_seq_cst();
         assert!(
             (1..=1024).contains(&first_poll_consumed),
             "first poll consumed {first_poll_consumed} ready chunks"
         );
         assert!(first_poll_consumed < HEARTBEATS * 2 + 1);
-        assert!(wake_counter.0.load(Ordering::SeqCst) > 0);
-        assert_eq!(side_task_ran.load(Ordering::SeqCst), 0);
+        assert!(wake_counter.0.load_seq_cst() > 0);
+        assert_eq!(side_task_ran.load_seq_cst(), 0);
 
         let message = output.next().await.unwrap().unwrap();
         assert_eq!(message.data, "ok");
-        assert_eq!(consumed.load(Ordering::SeqCst), HEARTBEATS * 2 + 1);
-        assert_eq!(side_task_ran.load(Ordering::SeqCst), 1);
-        assert_eq!(task_before_final_chunk.load(Ordering::SeqCst), 1);
+        assert_eq!(consumed.load_seq_cst(), HEARTBEATS * 2 + 1);
+        assert_eq!(side_task_ran.load_seq_cst(), 1);
+        assert_eq!(task_before_final_chunk.load_seq_cst(), 1);
     }
 }

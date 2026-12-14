@@ -231,8 +231,7 @@ fn is_line_terminator(byte: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use std::sync::atomic::AtomicUsize;
-    use std::sync::atomic::Ordering;
+    use qubit_atomic::Atomic;
     use std::task::Context;
     use std::task::Poll;
     use std::task::Wake;
@@ -246,15 +245,15 @@ mod tests {
     use crate::sse::tests::chunk_layout::chunk_layouts;
     use crate::sse::tests::chunk_layout::stream_for_layout;
 
-    struct CountWake(AtomicUsize);
+    struct CountWake(Atomic<usize>);
 
     impl Wake for CountWake {
         fn wake(self: Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
+            self.0.seq_cst().fetch_inc();
         }
 
         fn wake_by_ref(self: &Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
+            self.0.seq_cst().fetch_inc();
         }
     }
 
@@ -285,13 +284,13 @@ mod tests {
 
     #[tokio::test(flavor = "current_thread")]
     async fn test_decode_lines_ready_empty_chunks_yield_with_bounded_work() {
-        let consumed = Arc::new(AtomicUsize::new(0));
+        let consumed = Arc::new(Atomic::<usize>::new(0));
         let source_count = Arc::clone(&consumed);
         let mut sent_line = false;
         let mut source_yielded = false;
         let source = futures_util::stream::poll_fn(move |cx| {
-            if source_count.load(Ordering::SeqCst) < 4096 {
-                source_count.fetch_add(1, Ordering::SeqCst);
+            if source_count.load_seq_cst() < 4096 {
+                source_count.seq_cst().fetch_inc();
                 return Poll::Ready(Some(Ok(Bytes::new())));
             }
             if !source_yielded {
@@ -307,17 +306,17 @@ mod tests {
         });
         let input: HttpByteStream = Box::pin(source);
         let mut output = decode_lines(input, 64);
-        let counter = Arc::new(CountWake(AtomicUsize::new(0)));
+        let counter = Arc::new(CountWake(Atomic::<usize>::new(0)));
         let waker = Waker::from(Arc::clone(&counter));
         let mut cx = Context::from_waker(&waker);
 
         assert!(output.as_mut().poll_next(&mut cx).is_pending());
-        let observed = consumed.load(Ordering::SeqCst);
+        let observed = consumed.load_seq_cst();
         assert!((1..=1024).contains(&observed), "consumed {observed} empty chunks");
-        assert!(counter.0.load(Ordering::SeqCst) > 0);
+        assert!(counter.0.load_seq_cst() > 0);
         assert_eq!(output.next().await.unwrap().unwrap(), "data: ok");
         assert!(output.next().await.is_none());
-        assert_eq!(consumed.load(Ordering::SeqCst), 4096);
+        assert_eq!(consumed.load_seq_cst(), 4096);
     }
 
     #[tokio::test]

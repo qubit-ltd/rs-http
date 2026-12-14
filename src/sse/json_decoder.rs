@@ -112,8 +112,7 @@ where
 #[cfg(test)]
 mod poll_audit_tests {
     use std::sync::Arc;
-    use std::sync::atomic::AtomicUsize;
-    use std::sync::atomic::Ordering;
+    use qubit_atomic::Atomic;
     use std::task::Wake;
     use std::task::Waker;
 
@@ -128,22 +127,22 @@ mod poll_audit_tests {
     use crate::sse::SseCompletionPolicy;
     use crate::sse::SseJsonMode;
 
-    struct CountWake(AtomicUsize);
+    struct CountWake(Atomic<usize>);
 
     impl Wake for CountWake {
         fn wake(self: Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
+            self.0.seq_cst().fetch_inc();
         }
 
         fn wake_by_ref(self: &Arc<Self>) {
-            self.0.fetch_add(1, Ordering::SeqCst);
+            self.0.seq_cst().fetch_inc();
         }
     }
 
     #[tokio::test(flavor = "current_thread")]
     async fn test_lenient_json_skips_many_invalid_events_with_bounded_polls() {
         const IGNORED: usize = 4_096;
-        let consumed = Arc::new(AtomicUsize::new(0));
+        let consumed = Arc::new(Atomic::<usize>::new(0));
         let source_count = Arc::clone(&consumed);
         let input_chunks = (0..IGNORED)
             .flat_map(|_| {
@@ -155,7 +154,7 @@ mod poll_audit_tests {
             .chain([Bytes::from_static(b"data: {\"value\":1}\n\n")]);
         let total_chunks = IGNORED * 2 + 1;
         let chunks = futures_util::stream::iter(input_chunks).inspect(move |_| {
-            source_count.fetch_add(1, Ordering::SeqCst);
+            source_count.seq_cst().fetch_inc();
         });
         let input: HttpByteStream = Box::pin(chunks.map(Ok));
         let mut output = decode_json_chunks_from_stream_with_limits::<serde_json::Value>(
@@ -168,23 +167,23 @@ mod poll_audit_tests {
             SseCompletionPolicy::AllowEof,
         );
 
-        let wake_counter = Arc::new(CountWake(AtomicUsize::new(0)));
+        let wake_counter = Arc::new(CountWake(Atomic::<usize>::new(0)));
         let waker = Waker::from(Arc::clone(&wake_counter));
         let mut context = std::task::Context::from_waker(&waker);
         let polled = std::future::poll_fn(|_| std::task::Poll::Ready(output.as_mut().poll_next(&mut context))).await;
         assert!(polled.is_pending());
-        let first_poll_consumed = consumed.load(Ordering::SeqCst);
+        let first_poll_consumed = consumed.load_seq_cst();
         assert!(
             (1..=1024).contains(&first_poll_consumed),
             "first poll consumed {first_poll_consumed} ready chunks"
         );
         assert!(first_poll_consumed < total_chunks);
-        assert!(wake_counter.0.load(Ordering::SeqCst) > 0);
+        assert!(wake_counter.0.load_seq_cst() > 0);
 
         assert_eq!(
             output.next().await.unwrap().unwrap(),
             SseChunk::Data(serde_json::json!({"value": 1}))
         );
-        assert_eq!(consumed.load(Ordering::SeqCst), total_chunks);
+        assert_eq!(consumed.load_seq_cst(), total_chunks);
     }
 }
