@@ -14,8 +14,7 @@ use std::future::Future;
 use std::io::Error as IoError;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::AtomicUsize;
-use std::sync::atomic::Ordering;
+use qubit_atomic::Atomic;
 use std::task::Context;
 use std::task::Poll;
 use std::task::Waker;
@@ -573,10 +572,10 @@ async fn run_retry_after_reconnect_success(
     let mut options = HttpClientOptions::default();
     options.base_url = Some(server.base_url());
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_retry_override(
             HttpRequestRetryOverride::default().with_honor_retry_after(interceptor_honor_retry_after),
         );
@@ -620,7 +619,7 @@ async fn run_retry_after_reconnect_success(
             .iter()
             .all(|request| request.target == "/sse-http-date-retry-after")
     );
-    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(attempts.load_seq_cst(), 2);
 }
 
 async fn run_retry_after_budget_rejection(retry_after: &str) {
@@ -633,10 +632,10 @@ async fn run_retry_after_budget_rejection(retry_after: &str) {
     let mut options = HttpClientOptions::default();
     options.base_url = Some(server.base_url());
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_retry_override(HttpRequestRetryOverride::default().with_honor_retry_after(true));
         Ok(())
     }));
@@ -679,7 +678,7 @@ async fn run_retry_after_budget_rejection(retry_after: &str) {
         .await
         .expect("server finish timed out");
     assert_eq!(captured.target, "/sse-http-date-retry-after");
-    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(attempts.load_seq_cst(), 1);
 }
 
 async fn run_sse_reset_header_layers(first_body: &'static [u8], reset: bool) {
@@ -786,10 +785,10 @@ async fn test_execute_sse_with_reconnect_stops_normally_on_204() {
         let mut options = HttpClientOptions::default();
         options.base_url = Some(server.base_url());
         let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-        let attempts = Arc::new(AtomicUsize::new(0));
+        let attempts = Arc::new(Atomic::<usize>::new(0));
         let observed = attempts.clone();
         client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-            observed.fetch_add(1, Ordering::SeqCst);
+            observed.seq_cst().fetch_inc();
             Ok(())
         }));
         let request = client.request(Method::GET, "/sse-stop").build();
@@ -798,7 +797,7 @@ async fn test_execute_sse_with_reconnect_stops_normally_on_204() {
         assert!(item.is_none(), "204 must terminate normally without an SSE error");
         let captured = timeout(Duration::from_secs(3), server.finish()).await.unwrap();
         assert_eq!(captured.target, "/sse-stop");
-        assert_eq!(attempts.load(Ordering::SeqCst), 1);
+        assert_eq!(attempts.load_seq_cst(), 1);
     }
 }
 
@@ -820,10 +819,10 @@ async fn test_execute_sse_with_reconnect_stops_on_204_after_reconnect() {
     let mut options = HttpClientOptions::default();
     options.base_url = Some(server.base_url());
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         Ok(())
     }));
     let request = client.request(Method::GET, "/sse-stop-after-reconnect").build();
@@ -839,7 +838,7 @@ async fn test_execute_sse_with_reconnect_stops_on_204_after_reconnect() {
     assert!(events.next().await.is_none());
     let requests = timeout(Duration::from_secs(3), server.finish()).await.unwrap();
     assert_eq!(requests.len(), 2);
-    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(attempts.load_seq_cst(), 2);
 }
 
 #[tokio_test]
@@ -1415,7 +1414,7 @@ async fn test_sse_operation_budget_excludes_stream_consumption_for_eof_and_body_
                 .expect("reconnect stream completion timed out")
                 .is_none()
         );
-        assert_eq!(server.accepted.load(Ordering::SeqCst), 2);
+        assert_eq!(server.accepted.load_seq_cst(), 2);
         server.join_handle.abort();
     }
 }
@@ -1460,7 +1459,7 @@ async fn test_sse_total_budget_counts_live_stream_and_paused_consumer_without_in
     // admission budget must not cancel the currently open response.
     tokio::time::sleep(Duration::from_millis(420)).await;
     assert!(timeout(Duration::from_millis(80), events.next()).await.is_err());
-    assert_eq!(server.accepted.load(Ordering::SeqCst), 1);
+    assert_eq!(server.accepted.load_seq_cst(), 1);
     let _ = server.release_first_tx.send(());
 
     let still_alive = timeout(Duration::from_secs(3), events.next())
@@ -1477,7 +1476,7 @@ async fn test_sse_total_budget_counts_live_stream_and_paused_consumer_without_in
         .expect_err("total budget should reject the reconnect after EOF");
     assert_eq!(error.kind, HttpErrorKind::RetryBudgetExceeded);
     assert!(error.message.contains("SSE reconnect max duration exceeded"));
-    assert_eq!(server.accepted.load(Ordering::SeqCst), 1);
+    assert_eq!(server.accepted.load_seq_cst(), 1);
     server.join_handle.abort();
 }
 
@@ -1485,7 +1484,7 @@ struct BudgetLifecycleServer {
     base_url: Url,
     first_body_sent_rx: oneshot::Receiver<()>,
     release_first_tx: oneshot::Sender<()>,
-    accepted: Arc<AtomicUsize>,
+    accepted: Arc<Atomic<usize>>,
     join_handle: JoinHandle<()>,
 }
 
@@ -1495,14 +1494,14 @@ async fn spawn_budget_lifecycle_server(body_failure: bool) -> BudgetLifecycleSer
     let base_url = Url::parse(&format!("http://{addr}/")).unwrap();
     let (first_body_sent_tx, first_body_sent_rx) = oneshot::channel();
     let (release_first_tx, release_first_rx) = oneshot::channel();
-    let accepted = Arc::new(AtomicUsize::new(0));
+    let accepted = Arc::new(Atomic::<usize>::new(0));
     let accepted_in_task = accepted.clone();
     let join_handle = tokio::spawn(async move {
         let mut first_body_sent_tx = Some(first_body_sent_tx);
         let mut release_first_rx = Some(release_first_rx);
         for attempt in 0..2 {
             let (mut stream, _) = listener.accept().await.unwrap();
-            accepted_in_task.fetch_add(1, Ordering::SeqCst);
+            accepted_in_task.seq_cst().fetch_inc();
             let mut request = Vec::new();
             let mut byte = [0_u8; 1];
             while !request.ends_with(b"\r\n\r\n") {
@@ -1582,10 +1581,10 @@ async fn test_execute_sse_with_reconnect_sleep_can_be_cancelled() {
     options.timeouts.read_timeout = Duration::from_secs(2);
     options.timeouts.response_header_timeout = Duration::from_secs(2);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         Ok(())
     }));
 
@@ -1631,7 +1630,7 @@ async fn test_execute_sse_with_reconnect_sleep_can_be_cancelled() {
     };
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
     assert_eq!(
-        attempts.load(Ordering::SeqCst),
+        attempts.load_seq_cst(),
         1,
         "A cancellation must stop the next attempt"
     );
@@ -1655,10 +1654,10 @@ async fn test_execute_sse_with_reconnect_disables_inner_http_retry() {
     options.retry.backoff = BackoffPolicy::immediate();
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
 
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        attempts_for_interceptor.relaxed().fetch_inc();
         Err(HttpError::transport("injector transient transport failure"))
     }));
 
@@ -1680,7 +1679,7 @@ async fn test_execute_sse_with_reconnect_disables_inner_http_retry() {
         .expect_err("transport failure should stop after reconnect budget is exhausted");
     assert_eq!(error.kind, HttpErrorKind::Transport);
     assert_eq!(
-        attempts.load(Ordering::Relaxed),
+        attempts.load_relaxed(),
         2,
         "inner retry must be disabled; only outer reconnect attempts should run"
     );
@@ -1974,10 +1973,10 @@ async fn test_execute_sse_with_reconnect_does_not_retry_non_retryable_protocol_e
     options.timeouts.read_timeout = Duration::from_secs(2);
     options.timeouts.response_header_timeout = Duration::from_secs(2);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        attempts_for_interceptor.relaxed().fetch_inc();
         Ok(())
     }));
 
@@ -1994,7 +1993,7 @@ async fn test_execute_sse_with_reconnect_does_not_retry_non_retryable_protocol_e
 
     let error = events.next().await.unwrap().unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::SseProtocol);
-    assert_eq!(attempts.load(Ordering::Relaxed), 1);
+    assert_eq!(attempts.load_relaxed(), 1);
 
     let captured = timeout(Duration::from_secs(3), server.finish())
         .await
@@ -2029,10 +2028,10 @@ async fn test_execute_sse_with_reconnect_does_not_retry_nonretryable_eof_errors(
                 .set_base_url("http://127.0.0.1:18080")
                 .expect("base URL should parse");
             let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-            let attempts = Arc::new(AtomicUsize::new(0));
+            let attempts = Arc::new(Atomic::<usize>::new(0));
             let attempts_for_interceptor = Arc::clone(&attempts);
             client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-                attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+                attempts_for_interceptor.relaxed().fetch_inc();
                 let mut error = match source_mode {
                     0 => HttpError::new(kind, "unexpected eof in application protocol"),
                     1 => HttpError::new(kind, "application protocol failure")
@@ -2077,7 +2076,7 @@ async fn test_execute_sse_with_reconnect_does_not_retry_nonretryable_eof_errors(
                 _ => unreachable!("test matrix only defines three source modes"),
             }
             assert_eq!(
-                attempts.load(Ordering::Relaxed),
+                attempts.load_relaxed(),
                 1,
                 "kind={kind:?}, source_mode={source_mode}"
             );
@@ -2162,10 +2161,10 @@ async fn test_execute_sse_with_reconnect_retries_on_unexpected_eof_message() {
     options.timeouts.response_header_timeout = Duration::from_secs(2);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
 
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        let current = attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        let current = attempts_for_interceptor.relaxed().fetch_inc();
         if current == 0 {
             Err(HttpError::other("unexpected eof while preparing local SSE pipeline"))
         } else {
@@ -2187,7 +2186,7 @@ async fn test_execute_sse_with_reconnect_retries_on_unexpected_eof_message() {
     let first = events.next().await.unwrap().unwrap();
     assert_eq!(first.data, "recovered");
     assert!(events.next().await.is_none());
-    assert_eq!(attempts.load(Ordering::Relaxed), 2);
+    assert_eq!(attempts.load_relaxed(), 2);
 
     let captured = timeout(Duration::from_secs(3), server.finish())
         .await
@@ -2214,10 +2213,10 @@ async fn test_execute_sse_with_reconnect_retries_on_unexpected_eof_source_messag
     options.timeouts.response_header_timeout = Duration::from_secs(2);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
 
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        let current = attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        let current = attempts_for_interceptor.relaxed().fetch_inc();
         if current == 0 {
             Err(HttpError::other("local SSE source failure")
                 .with_source(IoError::other("unexpected eof from wrapped source")))
@@ -2240,7 +2239,7 @@ async fn test_execute_sse_with_reconnect_retries_on_unexpected_eof_source_messag
     let first = events.next().await.unwrap().unwrap();
     assert_eq!(first.data, "recovered-from-source");
     assert!(events.next().await.is_none());
-    assert_eq!(attempts.load(Ordering::Relaxed), 2);
+    assert_eq!(attempts.load_relaxed(), 2);
 
     let captured = timeout(Duration::from_secs(3), server.finish())
         .await
@@ -2258,10 +2257,10 @@ async fn test_execute_sse_with_reconnect_does_not_retry_non_eof_source_error() {
     options.timeouts.response_header_timeout = Duration::from_secs(1);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
 
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        attempts_for_interceptor.relaxed().fetch_inc();
         Err(HttpError::other("local SSE non-EOF failure").with_source(IoError::other("ordinary source error")))
     }));
 
@@ -2278,7 +2277,7 @@ async fn test_execute_sse_with_reconnect_does_not_retry_non_eof_source_error() {
 
     let error = events.next().await.unwrap().unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::Other);
-    assert_eq!(attempts.load(Ordering::Relaxed), 1);
+    assert_eq!(attempts.load_relaxed(), 1);
 }
 
 #[tokio_test]
@@ -2309,10 +2308,10 @@ async fn test_retry_control_applies_after_unterminated_retry_line_at_eof() {
     options.timeouts.read_timeout = Duration::from_secs(2);
     options.timeouts.response_header_timeout = Duration::from_secs(2);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         Ok(())
     }));
     let request = client.request(Method::GET, "/retry-control-eof-fragment").build();
@@ -2333,7 +2332,7 @@ async fn test_retry_control_applies_after_unterminated_retry_line_at_eof() {
         .expect("second response should be valid");
     assert_eq!(message.data, "recovered");
     assert!(started.elapsed() >= Duration::from_millis(100));
-    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(attempts.load_seq_cst(), 2);
     let captured = timeout(Duration::from_secs(3), server.finish())
         .await
         .expect("server finish timed out");
@@ -2404,10 +2403,10 @@ async fn test_execute_sse_with_reconnect_does_not_retry_cancelled_error() {
     options.timeouts.response_header_timeout = Duration::from_secs(1);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
 
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let attempts_for_interceptor = Arc::clone(&attempts);
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        attempts_for_interceptor.fetch_add(1, Ordering::Relaxed);
+        attempts_for_interceptor.relaxed().fetch_inc();
         Err(HttpError::cancelled("cancelled before SSE send"))
     }));
 
@@ -2424,7 +2423,7 @@ async fn test_execute_sse_with_reconnect_does_not_retry_cancelled_error() {
 
     let error = events.next().await.unwrap().unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
-    assert_eq!(attempts.load(Ordering::Relaxed), 1);
+    assert_eq!(attempts.load_relaxed(), 1);
 }
 
 #[tokio_test]
@@ -2445,10 +2444,10 @@ async fn test_execute_sse_with_reconnect_reports_cancelled_stream_before_reading
     options.timeouts.read_timeout = Duration::from_secs(1);
     options.timeouts.response_header_timeout = Duration::from_secs(1);
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         Ok(())
     }));
 
@@ -2487,7 +2486,7 @@ async fn test_execute_sse_with_reconnect_reports_cancelled_stream_before_reading
     );
     assert!(events.next().await.is_none());
     assert_eq!(
-        attempts.load(Ordering::SeqCst),
+        attempts.load_seq_cst(),
         1,
         "unchanged A cancellation must not admit a reconnect"
     );
@@ -2521,11 +2520,11 @@ async fn test_sse_reconnect_replacement_token_cancels_current_body_read() {
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
     let token_a = HttpCancellationToken::new();
     let token_b = HttpCancellationToken::new();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     let replacement = token_b.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_cancellation_token(replacement.clone());
         Ok(())
     }));
@@ -2551,7 +2550,7 @@ async fn test_sse_reconnect_replacement_token_cancels_current_body_read() {
     let error = next.await.unwrap().unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
     assert_eq!(
-        attempts.load(Ordering::SeqCst),
+        attempts.load_seq_cst(),
         1,
         "B cancellation must not admit another request"
     );
@@ -2575,11 +2574,11 @@ async fn test_sse_reconnect_replacement_keeps_original_token_for_reconnect_wait(
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
     let token_a = HttpCancellationToken::new();
     let token_b = HttpCancellationToken::new();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     let replacement = token_b.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.set_cancellation_token(replacement.clone());
         Ok(())
     }));
@@ -2610,7 +2609,7 @@ async fn test_sse_reconnect_replacement_keeps_original_token_for_reconnect_wait(
         .expect_err("cancelled flow must not yield another message");
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
     assert_eq!(
-        attempts.load(Ordering::SeqCst),
+        attempts.load_seq_cst(),
         1,
         "flow cancellation must prevent the next request"
     );
@@ -2633,10 +2632,10 @@ async fn test_sse_reconnect_removing_attempt_token_preserves_flow_cancellation()
     options.base_url = Some(server.base_url());
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
     let token_a = HttpCancellationToken::new();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     let clear_token = HttpRequestInterceptor::new(move |request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         request.clear_cancellation_token();
         Ok(())
     });
@@ -2668,7 +2667,7 @@ async fn test_sse_reconnect_removing_attempt_token_preserves_flow_cancellation()
         .expect_err("cancelled flow must not yield another message");
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
     assert_eq!(
-        attempts.load(Ordering::SeqCst),
+        attempts.load_seq_cst(),
         1,
         "flow cancellation must prevent the next request"
     );
@@ -2682,10 +2681,10 @@ async fn test_sse_reconnect_original_token_cancels_after_interceptor_before_send
     let mut client = HttpClientBuilder::new().options(options).build().unwrap();
     let token_a = HttpCancellationToken::new();
     let cancel = token_a.clone();
-    let attempts = Arc::new(AtomicUsize::new(0));
+    let attempts = Arc::new(Atomic::<usize>::new(0));
     let observed = attempts.clone();
     client.add_request_interceptor(HttpRequestInterceptor::new(move |_request: &mut HttpRequest| {
-        observed.fetch_add(1, Ordering::SeqCst);
+        observed.seq_cst().fetch_inc();
         cancel.cancel();
         Ok(())
     }));
@@ -2704,7 +2703,7 @@ async fn test_sse_reconnect_original_token_cancels_after_interceptor_before_send
     let error = events.next().await.unwrap().unwrap_err();
     assert_eq!(error.kind, HttpErrorKind::Cancelled);
     assert_eq!(
-        attempts.load(Ordering::SeqCst),
+        attempts.load_seq_cst(),
         1,
         "A cancellation before send must prevent another attempt"
     );
