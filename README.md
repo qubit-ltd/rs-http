@@ -9,6 +9,8 @@
 
 `qubit-http` is a production-oriented Rust HTTP infrastructure crate for building API clients with consistent behavior across services.
 
+Running this repository’s tests from source requires Rust 1.100.1.
+
 It builds on `reqwest` and provides the common pieces most API clients need: request construction, timeouts, retries, cancellation, streaming responses, SSE, logging, and unified errors.
 
 The retry count measures this crate's outer attempts, not wire sends; reqwest's safe protocol recovery remains enabled.
