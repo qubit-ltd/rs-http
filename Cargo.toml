@@ -55,7 +55,7 @@ qubit-retry = { version = "^0.26", features = ["tokio"] }
 qubit-redact = { version = "^0.11", default-features = false, features = ["http"] }
 
 [dev-dependencies]
-qubit-atomic = { version = "^0.19", path = "../rs-atomic" }
+qubit-atomic = "^0.19"
 proptest = "^1.11"
 tokio = { version = "^1.54", features = ["io-util", "process", "sync", "rt", "test-util"] }
 tracing-subscriber = { version = "^0.3", features = ["fmt"] }
