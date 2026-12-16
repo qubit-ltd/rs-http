@@ -46,7 +46,7 @@ async-stream = "^0.3"
 futures-util = "^0.3"
 
 qubit-config = { version = "^0.16", path = "../rs-config", default-features = false }
-qubit-budget = { version = "^0.10", features = ["json"] }
+qubit-budget = { version = "^0.11", features = ["json"] }
 qubit-clock = "^0.13"
 qubit-argument = "^0.4"
 qubit-error = "^0.2"
