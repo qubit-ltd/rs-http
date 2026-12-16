@@ -40,7 +40,7 @@ bytes = { version = "^1.11", features = ["serde"] }
 serde = { version = "^1.0", features = ["derive"] }
 strum = { version = "^0.28", features = ["derive"] }
 parse-display = "^0.11"
-qubit-json = "^0.12"
+qubit-json = "^0.14"
 tokio = { version = "^1.54", features = ["time", "net", "macros", "rt-multi-thread"] }
 async-stream = "^0.3"
 futures-util = "^0.3"
@@ -51,7 +51,7 @@ qubit-clock = "^0.13"
 qubit-argument = "^0.4"
 qubit-error = "^0.2"
 qubit-function = "^0.18"
-qubit-retry = { version = "^0.26", features = ["tokio"] }
+qubit-retry = { version = "^0.27", features = ["tokio"] }
 qubit-redact = { version = "^0.11", default-features = false, features = ["http"] }
 
 [dev-dependencies]
