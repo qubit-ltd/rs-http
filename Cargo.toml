@@ -47,7 +47,7 @@ futures-util = "^0.3"
 
 qubit-config = { version = "^0.16", path = "../rs-config", default-features = false }
 qubit-budget = { version = "^0.11", features = ["json"] }
-qubit-clock = "^0.13"
+qubit-clock = "^0.14"
 qubit-argument = "^0.4"
 qubit-error = "^0.2"
 qubit-function = "^0.18"
