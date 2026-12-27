@@ -2,12 +2,11 @@
 name = "qubit-http"
 version = "0.17.0"
 edition = "2021"
-rust-version = "1.94"
+rust-version = "1.100.1"
 authors = ["Haixing Hu <starfish.hu@gmail.com>"]
 license = "Apache-2.0"
 repository = "https://github.com/qubit-ltd/rs-http"
 description = "General-purpose HTTP infrastructure for Rust with unified client semantics, secure logging, and built-in SSE decoding"
-homepage = "https://github.com/qubit-ltd/rs-http"
 documentation = "https://docs.rs/qubit-http"
 readme = "README.md"
 keywords = ["http", "sse", "streaming", "network", "qubit"]
@@ -45,25 +44,25 @@ tokio = { version = "^1.54", features = ["time", "net", "macros", "rt-multi-thre
 async-stream = "^0.3"
 futures-util = "^0.3"
 
-qubit-config = { version = "^0.16", path = "../rs-config", default-features = false }
+qubit-config = { version = "^0.16", default-features = false }
 qubit-budget = { version = "^0.11", features = ["json"] }
 qubit-clock = "^0.14"
-qubit-argument = "^0.4"
-qubit-error = "^0.2"
-qubit-function = "^0.18"
+qubit-argument = "^0.5"
+qubit-error = "^0.3"
+qubit-function = "^0.19"
 qubit-retry = { version = "^0.27", features = ["tokio"] }
-qubit-redact = { version = "^0.11", default-features = false, features = ["http"] }
+qubit-redact = { version = "^0.12", default-features = false, features = ["http"] }
 
 [dev-dependencies]
 qubit-atomic = "^0.19"
 proptest = "^1.11"
 tokio = { version = "^1.54", features = ["io-util", "process", "sync", "rt", "test-util"] }
 tracing-subscriber = { version = "^0.3", features = ["fmt"] }
-qubit-datatype = { version = "^0.16", path = "../rs-datatype", default-features = false, features = ["converter"] }
-qubit-datatype-registry = { package = "qubit-datatype", version = "^0.16", default-features = false, features = ["converter"] }
 h2 = "^0.4"
 serde_json = "^1.0"
 tokio-rustls = { version = "^0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+
+qubit-datatype = { version = "^0.17", default-features = false, features = ["converter"] }
 
 [package.metadata.docs.rs]
 all-features = true
