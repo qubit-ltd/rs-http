@@ -9,12 +9,11 @@
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use http::Method;
-    use qubit_http::{
-        HttpClient,
-        HttpClientOptions,
-        HttpLogger,
-    };
-    use qubit_redact::{RedactionPolicy, Sensitivity};
+    use qubit_http::HttpClient;
+    use qubit_http::HttpClientOptions;
+    use qubit_http::HttpLogger;
+    use qubit_redact::RedactionPolicy;
+    use qubit_redact::Sensitivity;
     use serde_json::json;
 
     let mut options = HttpClientOptions::new();

@@ -14,7 +14,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use futures_util::StreamExt;
     use http::Method;
     use qubit_http::sse::SseReconnectOptions;
-    use qubit_retry::{BackoffPolicy, RetryPolicy};
+    use qubit_retry::BackoffPolicy;
+    use qubit_retry::RetryPolicy;
 
     let request = client.request(Method::GET, "/events").build();
     let mut events = client.execute_sse_with_reconnect(
