@@ -66,8 +66,8 @@ test = true
 
 [dependencies]
 qubit-atomic = { version = "^0.19" }
-qubit-http = { path = "../../..", version = "^0.17" }
-qubit-config = { version = "^0.16", default-features = false }
+qubit-http = { path = "../../.."}
+qubit-config = { version = "^0.17", default-features = false }
 qubit-redact = { version = "^0.12", default-features = false, features = ["http"] }
 qubit-retry = "^0.27"
 http = "1.4"
