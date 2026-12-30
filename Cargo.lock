@@ -1038,7 +1038,7 @@ checksum = "c5ab0266afad3fb69b8d4bbf4eb3c98ea00be7d19673c6feec574bab97fd2212"
 
 [[package]]
 name = "qubit-http"
-version = "0.17.0"
+version = "0.17.1"
 dependencies = [
  "async-stream",
  "bytes",
