@@ -1871,7 +1871,7 @@ async fn test_execute_retries_post_when_all_methods_policy_is_enabled() {
 async fn test_execute_retries_response_header_timeout_until_success() {
     let server = spawn_multi_shot_server(vec![
         ResponsePlan::DelayedStart {
-            delay: Duration::from_millis(120),
+            delay: Duration::from_secs(1),
             status: 200,
             headers: vec![],
             body: b"late".to_vec(),
@@ -1886,7 +1886,7 @@ async fn test_execute_retries_response_header_timeout_until_success() {
 
     let mut options = HttpClientOptions::default();
     options.base_url = Some(server.base_url());
-    options.timeouts.response_header_timeout = Duration::from_millis(30);
+    options.timeouts.response_header_timeout = Duration::from_millis(250);
     options.retry.enabled = true;
     options.retry.max_attempts = 2;
     options.retry.backoff = BackoffPolicy::immediate();

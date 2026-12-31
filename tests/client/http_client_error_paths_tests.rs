@@ -481,12 +481,12 @@ async fn test_status_capture_backend_request_timeout_is_read_failure() {
         headers: vec![],
         total_length: 64,
         prefix: b"partial".to_vec(),
-        delay: Duration::from_millis(200),
+        delay: Duration::from_secs(1),
     })
     .await;
     let mut options = HttpClientOptions::default();
     options.base_url = Some(server.base_url());
-    options.timeouts.request_timeout = Some(Duration::from_millis(30));
+    options.timeouts.request_timeout = Some(Duration::from_millis(250));
     options.timeouts.read_timeout = Duration::from_secs(1);
     let client = HttpClientBuilder::new().options(options).build().unwrap();
     let error = timeout(
