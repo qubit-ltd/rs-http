@@ -1,6 +1,6 @@
 [package]
 name = "qubit-http"
-version = "0.17.1"
+version = "0.18.0"
 edition = "2021"
 rust-version = "1.100.1"
 authors = ["Haixing Hu <starfish.hu@gmail.com>"]
@@ -39,19 +39,19 @@ bytes = { version = "^1.11", features = ["serde"] }
 serde = { version = "^1.0", features = ["derive"] }
 strum = { version = "^0.28", features = ["derive"] }
 parse-display = "^0.11"
-qubit-json = "^0.14"
+qubit-json = "^0.15"
 tokio = { version = "^1.54", features = ["time", "net", "macros", "rt-multi-thread"] }
 async-stream = "^0.3"
 futures-util = "^0.3"
 
-qubit-config = { version = "^0.17", default-features = false }
-qubit-budget = { version = "^0.11", features = ["json"] }
-qubit-clock = "^0.14"
+qubit-config = { version = "^0.18", default-features = false }
+qubit-budget = { version = "^0.12", features = ["json"] }
+qubit-clock = "^0.15"
 qubit-argument = "^0.5"
 qubit-error = "^0.3"
 qubit-function = "^0.19"
-qubit-retry = { version = "^0.27", features = ["tokio"] }
-qubit-redact = { version = "^0.12", default-features = false, features = ["http"] }
+qubit-retry = { version = "^0.28", features = ["tokio"] }
+qubit-redact = { version = "^0.13", default-features = false, features = ["http"] }
 
 [dev-dependencies]
 qubit-atomic = "^0.19"
@@ -62,7 +62,7 @@ h2 = "^0.4"
 serde_json = "^1.0"
 tokio-rustls = { version = "^0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 
-qubit-datatype = { version = "^0.17", default-features = false, features = ["converter"] }
+qubit-datatype = { version = "^0.18", default-features = false, features = ["converter"] }
 
 [package.metadata.docs.rs]
 all-features = true

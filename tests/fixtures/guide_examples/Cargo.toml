@@ -67,11 +67,11 @@ test = true
 [dependencies]
 qubit-atomic = { version = "^0.19" }
 qubit-http = { path = "../../.."}
-qubit-config = { version = "^0.17", default-features = false }
-qubit-redact = { version = "^0.12", default-features = false, features = ["http"] }
-qubit-retry = "^0.27"
+qubit-config = { version = "^0.18", default-features = false }
+qubit-redact = { version = "^0.13", default-features = false, features = ["http"] }
+qubit-retry = "^0.28"
 http = "1.4"
-qubit-budget = { version = "^0.11", features = ["json"] }
+qubit-budget = { version = "^0.12", features = ["json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }

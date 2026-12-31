@@ -2,7 +2,7 @@
 
 [中文设计文档](design.zh_CN.md) | [User Guide](user_guide.en.md) | [README](../README.md)
 
-This document describes the execution boundaries of `qubit-http` 0.17.0. The source code and tests define the behavior; this document records the choices that callers and maintainers need to preserve. See [Upgrade from 0.16 to 0.17](user_guide.en.md#upgrade-from-016-to-017) for the migration notes.
+This document describes the execution boundaries of `qubit-http` 0.18.0. The source code and tests define the behavior; this document records the choices that callers and maintainers need to preserve. See [Upgrade from 0.16 to 0.17](user_guide.en.md#upgrade-from-016-to-017) for the migration notes.
 
 ## Components and ownership
 

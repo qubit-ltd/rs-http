@@ -37,7 +37,7 @@ To configure additional TLS trust roots programmatically, see [Additional TLS Tr
 <!-- guide-dependencies:start -->
 ```toml
 [dependencies]
-qubit-http = "0.17"
+qubit-http = "^0.18"
 qubit-redact = "^0.11"
 http = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
@@ -106,6 +106,7 @@ executed by another client. Build a new request to apply a new policy.
 | Handle status, transport, timeout, cancellation, decode, and retry errors | [Error Model](doc/user_guide.en.md#error-model), [Troubleshooting](doc/user_guide.en.md#troubleshooting) |
 | Upgrade from `qubit-http` 0.15 to 0.16 | [Upgrade Guide](doc/user_guide.en.md#upgrade-from-015-to-016) |
 | Upgrade from `qubit-http` 0.16 to 0.17 | [Upgrade Guide](doc/user_guide.en.md#upgrade-from-016-to-017) |
+| Upgrade from `qubit-http` 0.17 to 0.18 | [Upgrade Guide](doc/user_guide.en.md#upgrade-from-017-to-018) |
 
 ## Core API At A Glance
 

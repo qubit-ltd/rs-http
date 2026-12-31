@@ -37,7 +37,7 @@
 <!-- guide-dependencies:start -->
 ```toml
 [dependencies]
-qubit-http = "0.17"
+qubit-http = "^0.18"
 qubit-redact = "^0.11"
 http = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
@@ -102,6 +102,7 @@ text = ready
 | 处理状态码、传输、超时、取消、解码和重试错误 | [错误模型](doc/user_guide.zh_CN.md#错误模型)、[排障](doc/user_guide.zh_CN.md#排障) |
 | 从 `qubit-http` 0.15 升级到 0.16 | [升级指南](doc/user_guide.zh_CN.md#从-015-升级到-016) |
 | 从 `qubit-http` 0.16 升级到 0.17 | [升级指南](doc/user_guide.zh_CN.md#从-016-升级到-017) |
+| 从 `qubit-http` 0.17 升级到 0.18 | [升级指南](doc/user_guide.zh_CN.md#从-017-升级到-018) |
 
 ## 核心 API 概览
 
